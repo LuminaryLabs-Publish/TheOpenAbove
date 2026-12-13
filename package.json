@@ -17,7 +17,7 @@
     "showcase:plan": "nexusengine plan . --profile native-preferred --target web-live --target web-static --target android-xr --target pcvr"
   },
   "dependencies": {
-    "nexusengine": "github:LuminaryLabs-Dev/NexusEngine#8a60167fc945109408851c586a9355b1147438d5",
+    "nexusengine": "github:LuminaryLabs-Dev/NexusEngine#2f262169adb5c061041c829d9134a2802a7c33d9",
     "three": "0.165.0"
   },
   "devDependencies": {

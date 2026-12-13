@@ -39,7 +39,7 @@ natively in `0.0.4`.
 
 ## 2026-11-06 Implementation Cycle Reconciliation
 
-Current main is locked to the NexusEngine commit 8a60167fc945109408851c586a9355b1147438d5, matching the dependency already resolved by the 2026-10-23 CI run. The earlier 16aee598 candidate referenced above is historical.
+At that point main was locked to the NexusEngine commit 8a60167fc945109408851c586a9355b1147438d5, matching the dependency already resolved by the 2026-10-23 CI run. The earlier 16aee598 candidate referenced above is historical.
 
 GitHub Pages deployment requires manual workflow dispatch. Every main push still triggers the independent Validate Main workflow (clean install, tests, showcase proof, production build) without publication.
 
@@ -52,3 +52,9 @@ Browser flight behavior, mobile inputs, native XR, and the 10-minute expedition 
 ## Meadow Lift world integration
 
 Meadow Lift now instantiates in-world thermal and wind-gate markers and a destination landing ring, reports progress through an unobtrusive HUD, and wires proximity events into the deterministic reducer. The timer is 600 seconds and R reloads the flight. Source contract and headless world-contact tests cover success, timeout and restart. Real browser usability and sustained performance have not yet been verified.
+
+## 2026-12-13 Engine candidate
+
+The game now pins NexusEngine `2f262169adb5c061041c829d9134a2802a7c33d9` from the 0.0.5 development branch. The package version remains 0.0.4. The previous immutable pin was `8a60167fc945109408851c586a9355b1147438d5`.
+
+Local verification used the packed Engine tree. The 20 game checks and Vite production build passed. The showcase verified repeated application, restored receipts and execution after MCP disconnection for the legacy flight kernel. The active Three.js parasail scene loaded twice in Chromium with software WebGL, started flight and moved under steering input without page errors. Hardware performance and complete Engine Physics and Render adoption remain open.

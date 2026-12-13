@@ -9,9 +9,9 @@ import "./semantic-domain-composition.mjs";
 
 const packageManifest = JSON.parse(readFileSync("package.json", "utf8"));
 const npmLockfile = JSON.parse(readFileSync("package-lock.json", "utf8"));
-assert.equal(packageManifest.dependencies.nexusengine, "github:LuminaryLabs-Dev/NexusEngine#8a60167fc945109408851c586a9355b1147438d5", "Engine dependency must pin the immutable commit");
+assert.equal(packageManifest.dependencies.nexusengine, "github:LuminaryLabs-Dev/NexusEngine#2f262169adb5c061041c829d9134a2802a7c33d9", "Engine dependency must pin the immutable commit");
 const resolvedEngineSource = npmLockfile.packages["node_modules/nexusengine"].resolved;
-assert.ok(resolvedEngineSource.endsWith("#8a60167fc945109408851c586a9355b1147438d5"), "Engine lock must resolve the declared immutable commit");
+assert.ok(resolvedEngineSource.endsWith("#2f262169adb5c061041c829d9134a2802a7c33d9"), "Engine lock must resolve the declared immutable commit");
 
 const requiredFiles = [
   "index.html",
