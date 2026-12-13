@@ -1,3 +1,6 @@
+import {prepareBoxFrustum} from "nexusengine/domains/render/visibility";
+import {ridgeField,flightClearance,scanLift} from "./ridge-field.js";
+import {createFlightLog} from "./flight-log.js";
 import * as THREE from "three";
 import {createParasailState,advanceParasail,terrainHeight,windAt} from "./parasail-flight-sim.js";
 import {createCloudComboDomain} from "../domains/parasailing/cloud-combo/combo-domain.js";
@@ -9,26 +12,49 @@ const hash=(x,z)=>{const r=Math.sin(x*127.1+z*311.7)*43758.5453;return r-Math.fl
 
 function createMountains(scene){
   const geometry=new THREE.BufferGeometry();
-  const verts=[],colors=[],idx=[];
-  const nx=160,nz=220,width=17800,depth=27000;
-  const green=new THREE.Color("#315b55"),rock=new THREE.Color("#858d83"),snow=new THREE.Color("#c6cdc4");
-  for(let z=0;z<=nz;z++)for(let x=0;x<=nx;x++){
-    const wx=(x/nx-.5)*width,wz=2400-z/nz*depth,h=terrainHeight(wx,wz);
-    verts.push(wx,h,wz);
-    const color=green.clone();
-    color.lerp(rock,clamp((h-440)/1400,0,1));
-    color.lerp(snow,clamp((h-1550)/1100,0,1)*.9);
-    color.multiplyScalar(.85+hash(x,z)*.22);
+  const field=ridgeField(),colors=[];
+  const green=new THREE.Color("#386355"),rock=new THREE.Color("#93887a"),snow=new THREE.Color("#e6e5d9");
+  const color=new THREE.Color();
+  for(let i=0;i<field.positions.length;i+=3){
+    const x=field.positions[i],h=field.positions[i+1],z=field.positions[i+2];
+    const stratum=h+120*Math.sin(.008*x+.002*z);
+    color.copy(green).lerp(rock,clamp((stratum-310)/950,0,1))
+      .lerp(snow,clamp((stratum-1100)/590,0,1));
+    color.multiplyScalar(.82+hash(x,z)*.25);
     colors.push(color.r,color.g,color.b);
-    if(x<nx&&z<nz){const a=z*(nx+1)+x,b=a+1,c=a+nx+1,d=c+1;idx.push(a,b,c,b,d,c);}
   }
-  geometry.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
+  geometry.setAttribute("position",new THREE.Float32BufferAttribute(field.positions,3));
   geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-  geometry.setIndex(idx);geometry.computeVertexNormals();
-  const mountain=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
-    vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide
-  }));
+  const index=new THREE.BufferAttribute(new Uint32Array(field.tiles.reduce((s,t)=>s+t.indices.length,0)),1);
+  let offset=0;
+  for(const tile of field.tiles){index.array.set(tile.indices,offset);offset+=tile.indices.length;}
+  geometry.setIndex(index.setUsage(THREE.DynamicDrawUsage));geometry.computeVertexNormals();
+  const mountain=new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({vertexColors:true}));
   mountain.receiveShadow=true;scene.add(mountain);
+  const clip=new THREE.Matrix4();
+  let visible=field.tiles.length;
+  function update(camera){
+    camera.updateMatrixWorld();
+    const inside=prepareBoxFrustum(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements);
+    let changed=false;
+    for(const t of field.tiles){
+      const dx=Math.max(0,t.min[0]-camera.position.x,camera.position.x-t.max[0]);
+      const dz=Math.max(0,t.min[2]-camera.position.z,camera.position.z-t.max[2]);
+      // Distance to the closest point, with 500 m hysteresis when turning back.
+      const cutoff=t.show===t.farIndices?4500:5000;
+      const show=!inside(t)?null:t.farIndices&&dx*dx+dz*dz>cutoff*cutoff?t.farIndices:t.indices;
+      if(t.show!==show){changed=true;t.show=show;}
+    }
+    if(!changed)return inside;
+    visible=0;let count=0;
+    for(const t of field.tiles)if(t.show){
+      visible++;index.array.set(t.show,count);count+=t.show.length;
+    }
+    geometry.setDrawRange(0,count);
+    index.clearUpdateRanges();
+    if(count)index.addUpdateRange(0,count);
+    index.needsUpdate=true;return inside;
+  }
   const sea=new THREE.Mesh(new THREE.PlaneGeometry(17800,27000),
     new THREE.MeshStandardMaterial({color:"#426c73",roughness:.43,transparent:true,opacity:.83,depthWrite:false}));
   sea.rotation.x=-Math.PI/2;sea.position.set(0,-80,-11000);
@@ -48,22 +74,28 @@ function createMountains(scene){
     const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:["#8da3a1","#aab8b5","#c2c9c3"][layer],side:THREE.DoubleSide}));
     scene.add(m);far.push(m);
   }
-  return {mountain,sea,far};
+  return {mountain,sea,far,update,field,get visible(){return visible;}};
 }
 function createClouds(scene){
   const clouds=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),
     new THREE.MeshLambertMaterial({color:"#f7f2e4",transparent:true,opacity:.55,depthWrite:false}),420);
-  const object=new THREE.Object3D();let i=0;
+  const object=new THREE.Object3D(),cluster=[];
   for(let c=0;c<84;c++){
     const cx=(hash(c,9)-.5)*12500,cz=1500-hash(c,18)*24000,cy=600+hash(c,21)*1650;
+    const matrices=[];
     for(let j=0;j<5;j++){
       object.position.set(cx+(hash(c,j+11)-.5)*250,cy+(hash(c+5,j)-.5)*55,cz+(hash(c,j+41)-.5)*230);
-      const s=45+hash(c+16,j+19)*110;
-      object.scale.set(s*1.8,s*.36,s*.8);object.updateMatrix();clouds.setMatrixAt(i++,object.matrix);
+      const size=45+hash(c+16,j+19)*110;
+      object.scale.set(size*1.8,size*.36,size*.8);object.updateMatrix();matrices.push(object.matrix.clone());
     }
+    cluster.push({min:[cx-410,cy-90,cz-250],max:[cx+410,cy+90,cz+250],matrices});
   }
-  clouds.instanceMatrix.needsUpdate=true;clouds.frustumCulled=false;scene.add(clouds);
-  return clouds;
+  clouds.frustumCulled=false;scene.add(clouds);
+  return inside=>{
+    let i=0;
+    for(const group of cluster)if(inside(group))for(const matrix of group.matrices)clouds.setMatrixAt(i++,matrix);
+    clouds.count=i;clouds.instanceMatrix.needsUpdate=true;
+  };
 }
 function createCanopyRider(){
   const root=new THREE.Group();
@@ -91,13 +123,14 @@ function createCanopyRider(){
   canopy.add(new THREE.Mesh(fabric,new THREE.MeshStandardMaterial({
     vertexColors:true,side:THREE.DoubleSide,roughness:.91,metalness:0,emissive:"#402719",emissiveIntensity:.07
   })));
+  const lines=[];
   for(const x of [-20,-14,-7,0,7,14,20]){
     const topY=16+7*Math.sqrt(Math.max(.08,1-x*x/529))-6*Math.pow(Math.abs(x/23),1.8);
-    const rope=new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(x,topY,0),new THREE.Vector3(Math.sign(x)*2.1,-3.3,0.6)
-    ]);
-    canopy.add(new THREE.Line(rope,new THREE.LineBasicMaterial({color:"#eef1e1",transparent:true,opacity:.72})));
+    lines.push(x,topY,0,Math.sign(x)*2.1,-3.3,.6);
   }
+  const rope=new THREE.BufferGeometry();
+  rope.setAttribute("position",new THREE.Float32BufferAttribute(lines,3));
+  canopy.add(new THREE.LineSegments(rope,new THREE.LineBasicMaterial({color:"#eef1e1",transparent:true,opacity:.72})));
   const rider=new THREE.Group();
   const suit=new THREE.MeshStandardMaterial({color:"#1e394a",roughness:.82});
   const vest=new THREE.MeshStandardMaterial({color:"#f2a16b",roughness:.75});
@@ -125,27 +158,33 @@ function createWindStreaks(scene){
   mesh.frustumCulled=false;
   const colors=[new THREE.Color("#bcefe9"),new THREE.Color("#91d9ed"),new THREE.Color("#f2c38c")];
   const dummy=new THREE.Object3D(),axis=new THREE.Vector3(0,1,0),vector=new THREE.Vector3();
-  for(let i=0;i<count;i++)mesh.setColorAt(i,colors[i%3]);
+  const seeds=Array.from({length:count},(_,i)=>{
+    const angle=hash(i,1)*Math.PI*2;
+    const radius=40+Math.sqrt(hash(i,2))*(i<130?1100:4000);
+    return {x:Math.cos(angle)*radius,z:Math.sin(angle)*radius-320,
+      height:i<130?65+hash(i,3)*550:25+hash(i,3)*180,
+      offset:(hash(i,4)-.5)*550,length:20+hash(i,5)*76};
+  });
   scene.add(mesh);
-  function update(state){
+  const box={min:[0,0,0],max:[0,0,0]};
+  function update(state,inside){
+    let written=0;
     for(let i=0;i<count;i++){
-      const a=i*11.71,t=state.elapsed*14;
-      const angle=hash(i,1)*Math.PI*2;
-      const radius=40+Math.sqrt(hash(i,2))*(i<130?1100:4000);
-      const x=state.x+Math.cos(angle)*radius;
-      const z=state.z+Math.sin(angle)*radius-420-(t%200)+100;
-      const ground=terrainHeight(x,z);
-      const height=i<130?(65+hash(i,3)*550):(25+hash(i,3)*180);
-      const y=Math.max(ground+height,state.y+(hash(i,4)-.5)*550);
+      const seed=seeds[i],x=state.x+seed.x,z=state.z+seed.z-(state.elapsed*14%200);
+      const y=Math.max(terrainHeight(x,z)+seed.height,state.y+seed.offset);
+      box.min[0]=x-120;box.min[1]=y-120;box.min[2]=z-120;
+      box.max[0]=x+120;box.max[1]=y+120;box.max[2]=z+120;
+      if(!inside(box))continue;
       const w=windAt(x,y,z,state.elapsed);
       vector.set(w.x,w.y*(i%4===0?3:1.8),w.z).normalize();
       dummy.position.set(x,y,z);
       dummy.quaternion.setFromUnitVectors(axis,vector);
-      const length=20+hash(i,5)*76+(Math.max(0,w.lift)*7);
+      const length=seed.length+(Math.max(0,w.lift)*7);
       dummy.scale.set(i<130?.85:1.5,length,1);
-      dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+      dummy.updateMatrix();mesh.setMatrixAt(written,dummy.matrix);mesh.setColorAt(written++,colors[i%3]);
     }
-    mesh.instanceMatrix.needsUpdate=true;
+    mesh.count=written;mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   }
   return {mesh,update};
 }
@@ -168,16 +207,17 @@ function createRouteVisuals(scene,routes){
   }};
 }
 function controls(){
-  const keys=new Set(),pointer=new Set();
-  const kd=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code))e.preventDefault();keys.add(e.code);};
+  const keys=new Set(),pointer=new Set(),listeners=new AbortController();
+  const kd=e=>{if(e.target instanceof HTMLSelectElement)return;if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code))e.preventDefault();keys.add(e.code);};
   const ku=e=>keys.delete(e.code),blur=()=>keys.clear();
   addEventListener("keydown",kd);addEventListener("keyup",ku);addEventListener("blur",blur);
   for(const button of document.querySelectorAll("[data-control]")){
     const type=button.dataset.control;
     const down=e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);pointer.add(type);button.classList.add("active");};
     const up=()=>{pointer.delete(type);button.classList.remove("active");};
-    button.addEventListener("pointerdown",down);button.addEventListener("pointerup",up);
-    button.addEventListener("pointercancel",up);button.addEventListener("lostpointercapture",up);
+    const {signal}=listeners;
+    button.addEventListener("pointerdown",down,{signal});button.addEventListener("pointerup",up,{signal});
+    button.addEventListener("pointercancel",up,{signal});button.addEventListener("lostpointercapture",up,{signal});
   }
   return {read:()=>({
     turn:Number(keys.has("KeyD")||keys.has("ArrowRight")||pointer.has("right"))-
@@ -187,7 +227,7 @@ function controls(){
     brake:keys.has("ShiftLeft")||keys.has("ShiftRight")||pointer.has("brake"),
     collapse:keys.has("Space")||pointer.has("boost")
   }),dispose(){
-    removeEventListener("keydown",kd);removeEventListener("keyup",ku);removeEventListener("blur",blur);
+    listeners.abort();removeEventListener("keydown",kd);removeEventListener("keyup",ku);removeEventListener("blur",blur);
   }};
 }
 export function startParasail(){
@@ -203,39 +243,80 @@ export function startParasail(){
   const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,0.4,47000);
   const light=new THREE.DirectionalLight("#ffe0b2",2.75);light.position.set(-2200,4500,-2500);
   scene.add(light,new THREE.HemisphereLight("#cce5f3","#547060",2));
-  createMountains(scene);createClouds(scene);
+  const mountains=createMountains(scene),updateClouds=createClouds(scene),log=createFlightLog();
+  const ground=mountains.field.ground;
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(42000,32,16),new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,
+    vertexShader:`varying vec3 ray;
+    void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 ray;
+    void main(){
+      vec3 d=normalize(ray);
+      float light=max(0.,dot(d,normalize(vec3(-.52,.115,-1.))));
+      vec3 c=mix(vec3(.93,.83,.68),vec3(.15,.46,.68),smoothstep(-.05,.54,d.y));
+      c+=vec3(.36,.24,.12)*pow(light,18.)+vec3(.44,.46,.42)*smoothstep(.9994,.99985,light);
+      gl_FragColor=vec4(c,1.);
+    }`
+  }));
+  sky.renderOrder=1;scene.add(sky);
   const canopy=createCanopyRider();scene.add(canopy.root);
   const ribbons=createWindStreaks(scene);
   const combos=createCloudComboDomain({heightAt:terrainHeight});
   const slingshot=createDiveSlingshotService();
   const comboClouds=createCloudComboVisualKit(scene,combos.zones);
   const input=controls();
+  let target=null;
+  const destination=$("destination");
+  function selectTarget(zone){
+    target=zone;
+    comboClouds.highlight(zone?.id);
+  }
+  destination.onchange=()=>selectTarget(combos.zones.find(z=>z.id===destination.value)??null);
+  function routeChoices(){
+    const visited=new Set(combos.snapshot().cloudsVisited);
+    destination.replaceChildren(new Option("Nearest unvisited cloud",""));
+    for(const zone of combos.zones){
+      if(visited.has(zone.id))continue;
+      const range=Math.hypot(zone.x-flight.x,zone.y-flight.y,zone.z-flight.z);
+      const dy=Math.round(zone.y-flight.y);
+      const detail=(range/1000).toFixed(2)+" km · "+Math.abs(dy)+" m "+(dy>=0?"above":"below");
+      destination.add(new Option("Cloud "+zone.id.slice(-2)+" · "+detail,zone.id));
+    }
+    if(visited.size===combos.zones.length)destination.options[0].text="All clouds visited · free flight";
+    destination.value=target?.id??"";
+  }
   let flight=createParasailState(),started=false,paused=false,elapsed=0;
   let last=performance.now(),frame=0,acc=0,disposed=false;
   const cameraTarget=new THREE.Vector3(),look=new THREE.Vector3();
   const menu=$("menu"),toast=$("toast"),boot=$("boot");
-  function notify(message){toast.textContent=message;toast.classList.add("show");}
+  let until=0;
+  function notify(message){until=elapsed+2.6;toast.textContent=message;toast.classList.add("show");}
   function reset(){
-    flight=createParasailState();combos.reset();slingshot.reset();elapsed=0;started=false;paused=false;
+    flight=createParasailState();
+    flight.glide=flight.y-ground(flight.x,flight.z);
+    document.querySelector(".mobile-controls").hidden=false;
+    $("logButton").hidden=true;
+    camera.fov=67;
+    combos.reset();selectTarget(null);slingshot.reset();log.reset();acc=0;camera.position.set(0,538,272);$("log").hidden=true;elapsed=0;started=false;paused=false;
     $("menuTitle").innerHTML='THE OPEN <span>ABOVE</span>';
     $("menuSubtitle").textContent="Read the wind. Find your line.";
     $("startButton").textContent="BEGIN FLIGHT";
     menu.hidden=false;$("result").hidden=true;
     notify("FOLLOW THE WIND · FIND THE RISING AIR");
   }
-  function begin(){started=true;paused=false;menu.hidden=true;notify("AIRBORNE · SKIM CLOUDS AND CHAIN YOUR MOMENTUM");}
+  function begin(){$("logButton").hidden=false;started=true;paused=false;menu.hidden=true;notify("AIRBORNE · SKIM CLOUDS AND CHAIN YOUR MOMENTUM");}
   function time(t){const s=Math.floor(t);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
   function tick(dt){
     const previous=flight;
     const controls=input.read();
-    const chain=combos.snapshot().momentum;
-    flight=advanceParasail(previous,{...controls,chainVelocity:chain},dt);
+    const chain=combos.current.momentum;
+    flight=advanceParasail(previous,{...controls,chainVelocity:chain},dt,ground);
     elapsed+=dt;
     const previousPhase=slingshot.snapshot().phase;
     const recovery=slingshot.update(flight,{
       held:controls.collapse,pullBack:controls.lift,dt
     });
-    const currentPhase=slingshot.snapshot().phase;
+    const {phase:currentPhase,awards}=slingshot.snapshot();
     if(currentPhase==="recovering"&&previousPhase!=="recovering")
       notify("RELEASED · HOLD W TO CATCH RISING AIR");
     if(recovery){
@@ -249,11 +330,14 @@ export function startParasail(){
       notify("SLINGSHOT · +"+bonus.toFixed(1)+" M/S · UPDRAFT CLIMB");
     }
     const cloudEvent=combos.update(flight);
+    if(cloudEvent&&cloudEvent.id===target?.id)selectTarget(null);
     if(cloudEvent && !recovery){
       notify(cloudEvent.kind.toUpperCase().replace(/-/g," ")+" · COMBO X"+
         cloudEvent.combo+" · +"+cloudEvent.bonus.toFixed(1)+" M/S");
     }
-    if(flight.y<=terrainHeight(flight.x,flight.z)+20){
+    const stamp=log.observe(flight,combos.current.combo,awards,dt);
+    if(stamp&&!recovery&&!cloudEvent)notify("FLIGHT LOG · "+stamp.toUpperCase());
+    if(flight.glide<=20){
       notify("RIDGE CONTACT · HOLD YOUR LINE");
     }
   }
@@ -272,17 +356,28 @@ export function startParasail(){
     cameraTarget.set(camx,flight.y+38,camz);
     camera.position.lerp(cameraTarget,1-Math.exp(-2.2*dt));
     look.set(flight.x+Math.sin(flight.yaw)*160,flight.y+8,flight.z-Math.cos(flight.yaw)*160);
+    camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+12);
     camera.lookAt(look);
+    sky.position.copy(camera.position);
     const recoveryKick=flight.recoveryLift>0?
       5*Math.min(1,flight.recoveryLift/.5):0;
     camera.fov+=(67+recoveryKick-camera.fov)*(1-Math.exp(-4*dt));
     camera.updateProjectionMatrix();
-    ribbons.update(flight);
+    const inside=mountains.update(camera);
+    updateClouds(inside);ribbons.update(flight,inside);
 
     renderer.render(scene,camera);
   }
   function hud(){
-    const chain=combos.snapshot(),near=combos.nearest(flight);
+    if(started&&!paused&&elapsed>until)toast.classList.remove("show");
+    const ahead=flightClearance(flight,ground);
+    const risk=ahead.clearance<30;
+    const lift=scanLift(flight,ground);
+    $("liftHint").textContent=lift?"LIFT "+lift.label+"  +"+lift.speed.toFixed(1)+" M/S":"NO LIFT AHEAD";
+    $("vario").textContent=risk?"RIDGE AHEAD · TURN":(flight.vy>=0?"↑ ":"↓ ")+Math.abs(flight.vy).toFixed(1)+" M/S";
+    $("vario").classList.toggle("risk",risk);
+    $("distance").textContent=(flight.distance/1000).toFixed(2)+" KM  ·  "+log.count+"/5";
+    const chain=combos.current,near=target??combos.nearest(flight);
     $("speedValue").textContent=String(Math.round(Math.hypot(flight.vx,flight.vz)*3.6));
     $("altValue").textContent=String(Math.round(flight.glide));
     $("progressValue").textContent="X"+chain.combo;
@@ -297,7 +392,7 @@ export function startParasail(){
       const delta=Math.atan2(Math.sin(bearing-flight.yaw),Math.cos(bearing-flight.yaw));
       $("direction").style.transform="rotate("+(delta*180/Math.PI)+"deg)";
       $("gateDistance").textContent=Math.round(Math.hypot(near.x-flight.x,near.y-flight.y,near.z-flight.z))+
-        " M · NEXT CLOUD";
+        " M · CLOUD "+near.id.slice(-2);
     }else{$("gateDistance").textContent="EXPLORE THE OPEN AIR · CHAIN CONTINUES";}
   }
   function animate(now){
@@ -306,23 +401,43 @@ export function startParasail(){
     if(started&&!paused){acc=Math.min(acc+dt,.2);let steps=0;
       while(acc>=1/60&&steps++<12){tick(1/60);acc-=1/60;if(!started)break;}
     }else acc=0;
-    draw(Math.max(.002,dt));
-    if(frame++%4===0)hud();
+    if(started&&!paused)draw(Math.max(.002,dt));
+    if(started&&!paused&&frame++%4===0)hud();
     requestAnimationFrame(animate);
   }
   function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
-    renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
-  function onKey(e){if(e.code==="KeyR"){reset();begin();}
-    if(e.code==="KeyP"&&started){paused=!paused;notify(paused?"PAUSED · P RESUMES":"RIDING THE WIND");}}
+    renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();draw(0);}
+  function toggleLog(){
+    if(!started)return;
+    paused=!paused;
+    document.querySelector(".mobile-controls").hidden=paused;
+    $("logButton").hidden=paused;
+    $("log").hidden=!paused;
+    if(paused){
+      routeChoices();
+      const r=log.snapshot();
+      $("logData").textContent=(flight.distance/1000).toFixed(2)+" km flown  ·  "+Math.round(r.peakSpeed*3.6)+" km/h peak";
+      $("achieved").textContent=r.stamps.join("  ·  ")||"No stamps yet";
+      $("records").textContent="Best climb "+r.bestClimb.toFixed(1)+" m  ·  Ridge glide "+r.bestRidge.toFixed(1)+" s";
+      toast.classList.remove("show");
+    }else{hud();notify("RIDING THE WIND");}
+  }
+  $("logButton").onclick=toggleLog;
+  $("resume").onclick=toggleLog;
+  function onKey(e){if(e.repeat)return;if(e.code==="KeyR"){reset();begin();}
+    if(e.code==="KeyP")toggleLog();}
   addEventListener("resize",resize);addEventListener("keydown",onKey);
   $("startButton").addEventListener("click",begin);
-  $("retryButton").addEventListener("click",()=>{reset();begin();});
+  $("retryButton").onclick=()=>{reset();begin();};
   reset();draw(1/60);hud();boot.hidden=true;requestAnimationFrame(animate);
   return {getState:()=>({mode:"parasailing",flight:{...flight},combo:combos.snapshot(),
-    slingshot:slingshot.snapshot(),
-    route:{current:combos.snapshot().cloudsVisited.length,total:combos.zones.length,started},
-    atmosphere:{drawDistance:camera.far,wind:flight.wind},terrain:{sampleHeight:terrainHeight(flight.x,flight.z)}}),
-    dispose(){disposed=true;input.dispose();comboClouds.dispose();removeEventListener("resize",resize);removeEventListener("keydown",onKey);
+    slingshot:slingshot.snapshot(),paused,log:log.snapshot(),
+    render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+      visibleTiles:mountains.visible,totalTiles:mountains.field.tiles.length,streaks:ribbons.mesh.count},
+    forecast:flightClearance(flight,ground),
+    route:{target:target?.id??null,current:combos.current.combo,total:combos.zones.length,started},
+    atmosphere:{drawDistance:camera.far,wind:flight.wind},terrain:{sampleHeight:ground(flight.x,flight.z),meshHeight:mountains.field.surface(flight.x,flight.z)}}),
+    dispose(){disposed=true;$("startButton").removeEventListener("click",begin);$("retryButton").onclick=destination.onchange=null;$("logButton").onclick=$("resume").onclick=null;input.dispose();comboClouds.dispose();removeEventListener("resize",resize);removeEventListener("keydown",onKey);
       scene.traverse(item=>{item.geometry?.dispose?.();if(item.material){const mats=Array.isArray(item.material)?item.material:[item.material];mats.forEach(m=>m.dispose());}});
       renderer.dispose();}
   };

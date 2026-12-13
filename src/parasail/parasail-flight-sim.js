@@ -35,7 +35,7 @@ export function createParasailState(){
   return {x:0,y:500,z:180,yaw:0,bank:0,pitch:0,airspeed:20.5,
     vx:0,vy:-.2,vz:-18.8,elapsed:0,distance:0,glide:0,sway:0,wind:null,canopyCollapse:0,chainVelocity:0,recoveryLift:0};
 }
-export function advanceParasail(state,control={},dt=1/60){
+export function advanceParasail(state,control={},dt=1/60,ground=terrainHeight){
   const d=clamp(Number(dt)||0,0,1/20);
   const w=windAt(state.x,state.y,state.z,state.elapsed);
   const canopy=advanceCanopyCollapse({fraction:state.canopyCollapse,held:control.collapse,dt:d});
@@ -65,12 +65,12 @@ export function advanceParasail(state,control={},dt=1/60){
   const vy=smooth(state.vy,clamp(collapsedTarget+recoveryAssist,-16,8),
     recoveryLift>0?2.5:canopy.fraction>.2?2.7:1.55,d);
   const x=state.x+vx*d,z=state.z+vz*d;
-  const minHeight=terrainHeight(x,z)+19;
+  const surface=ground(x,z),minHeight=surface+19;
   const y=Math.max(minHeight,state.y+vy*d);
   const sway=smooth(state.sway,controlState.steer*.24+Math.sin(state.elapsed*1.08)*.023,2.3,d);
   return {x,y,z,yaw,bank,pitch:canopyPitch,airspeed,vx,vy:y===minHeight?0:vy,vz,
     elapsed:state.elapsed+d,distance:state.distance+Math.hypot(vx*d,vy*d,vz*d),
-    glide:Math.max(0,y-terrainHeight(x,z)),sway,wind:w,pullBack:controlState.pullBack,
+    glide:Math.max(0,y-surface),sway,wind:w,pullBack:controlState.pullBack,
     canopyCollapse:canopy.fraction,canopyMode:canopy.mode,chainVelocity,recoveryLift};
 }
 export function makeAirRoutes(){
@@ -79,12 +79,8 @@ export function makeAirRoutes(){
     return {id:n,x,y:terrainHeight(x,z)+365+105*Math.sin(n*.68),z,radius:155};
   });
 }
-export function segmentDistance(a,b,p){
-  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
-  const l2=dx*dx+dy*dy+dz*dz;
-  const t=l2>0?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy+(p.z-a.z)*dz)/l2,0,1):0;
-  return Math.hypot(a.x+dx*t-p.x,a.y+dy*t-p.y,a.z+dz*t-p.z);
-}
+import {distanceToCloudSegment as segmentDistance} from "../domains/parasailing/cloud-combo/cloud-zone-kit.js";
+export {segmentDistance};
 export function crossAirRoute(a,b,route){
   return {passed:segmentDistance(a,b,route)<route.radius,
     ahead:Math.hypot(route.x-b.x,route.y-b.y,route.z-b.z)};

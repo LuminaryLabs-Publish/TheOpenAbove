@@ -26,12 +26,16 @@ export function createCloudComboDomain({heightAt,zoneCount=13}={}){
     return snapshot();
   }
   function nearest(flight){
-    return zones.filter(z=>!seen.has(z.id)).sort((a,b)=>
-      Math.hypot(a.x-flight.x,a.y-flight.y,a.z-flight.z)-
-      Math.hypot(b.x-flight.x,b.y-flight.y,b.z-flight.z))[0]||null;
+    let closest=null,best=Infinity;
+    for(const zone of zones){
+      if(seen.has(zone.id))continue;
+      const d=(zone.x-flight.x)**2+(zone.y-flight.y)**2+(zone.z-flight.z)**2;
+      if(d<best){best=d;closest=zone;}
+    }
+    return closest;
   }
   function snapshot(){return Object.freeze({
     ...state,cloudsVisited:[...seen],totalClouds:zones.length
   });}
-  return Object.freeze({id:CLOUD_COMBO_DOMAIN_ID,zones,update,reset,nearest,snapshot});
+  return Object.freeze({id:CLOUD_COMBO_DOMAIN_ID,zones,update,reset,nearest,snapshot,get current(){return state;}});
 }

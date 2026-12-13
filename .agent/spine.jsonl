@@ -1,0 +1,1 @@
+{"id":"flight-005-ridge","status":"verified","source":"ad22fb4986b65656cdd8015c92677c3f66905d8c","summary":"The active parasail scene uses prepared heightfields and visibility culling with optional cloud navigation and flight stamps, tested on desktop Chromium with software rendering.","evidence":[".agent/evidence/2026-12-13-ridge-flight/validation.json"]}

@@ -1,0 +1,233 @@
+{
+  "run": "flight-005",
+  "baseline": "1e4c0606106cd109928bf888ec8e50f978f5b486",
+  "engine": "ad22fb4986b65656cdd8015c92677c3f66905d8c",
+  "sha256": {
+    "index.html": "22e708669ad7a5e16b5e1cc2a44300c4b4f7edb40412971ea8949d3996c81385",
+    "package-lock.json": "72b512ac33fd92e43104b2b7c9e6e3ecdccc04b2fa1df628b678de1c31cd9046",
+    "package.json": "94b71f400ec00fee8d5c70791a76a7c3c210198e685b9e04ce845bec97e5dba5",
+    "src/domains/parasailing/cloud-combo/combo-domain.js": "b57b3cf9931c3082b7443a895fda36437d37339f596287d9a9dadfaed0770bb8",
+    "src/parasail/flight-log.js": "dae766daeaf28753f4e6cb33748cd36695a80ddce6d2697d09f200ccd4ce3881",
+    "src/parasail/parasail-app.js": "9eccbd388ec8f0b21db7837953e5f37c0b8e259828126786ddad8a75bdaa2236",
+    "src/parasail/parasail-flight-sim.js": "8096a187f572b80c7709221dfed43ee520810ce395c5fd0f8a9fee4dbca1eefc",
+    "src/parasail/ridge-field.js": "c72de561f80b917afcfc64c08943eb55d14685c7dfad814ba1c39cf9acdc1dc5",
+    "src/release-identity.js": "4d3d08d7615a357bac991436ce11c715c59e47d0b619ccaacd5ba6a74a00e544",
+    "src/visual/cloud-combo/cloud-combo-cloud-kit.js": "e217a9ce0ce93af342aa89498f3036c206d42fba4b108f49b8ef980955d31703",
+    "tests/ridge-flight.mjs": "cca765dad99df253e7fe91a382609ec2f6168cd8f298a36bfbd3482d9f2f0ba8",
+    "tests/run-tiered-checks.mjs": "7df1bf32e4c7d663f4b8c690e9d00a99cf8566ba5c845876d335a9688b7329ba",
+    "tests/smoke.mjs": "00075dd5103e2fbff455da793274f1405c18671aa6ca0f969bc9a09537e24ab6",
+    "tools/browser-sky-racing.mjs": "e63965a78435c80043301f6a7f307da6a81f9f9acd95776464df57e9560069f5",
+    "tools/profile-flight.mjs": "99a053431fec0fffdc795e57d376a011eabbeb38f20ef697d426e1fe661e41ff",
+    "tools/write-nexus-build-diagnostics.mjs": "ea8d0a6aae09fab6e05810d46a74a6c59fd07d18ff3341ddc97dec415216417a",
+    "vite.config.js": "a2ac34e970860e75b6210a7cb7b50d19d200b51f71edba690643039afa1081bf"
+  },
+  "build": {
+    "index-CbQjdZxH.js": "273e393fe82fba587311a379e693b57d8c94738ef833c224efbfdc58b7049615",
+    "parasail-app-p6Kb89R1.js": "6698b76173ab2c96c00c473d117cfadf2ba04eb7ecdf5fc506537de96caadbb2",
+    "three-B0f_KIrv.js": "b4736ee90dc9975d5004e1cebad909df68bdfba63d99cf30102b1fccddba1ddf"
+  },
+  "checks": {
+    "npm run build": "21 suites, no blockers. Includes 70,400 face centroids, 352 stitched far tiles and two 12,000-step replays.",
+    "npm run showcase:prove": {
+      "status": "passed",
+      "engineChannel": "commit",
+      "engineCommit": "ad22fb4986b65656cdd8015c92677c3f66905d8c",
+      "registryHash": "0130c3d91637b5392975ba777845ab6f12c3ad119b5f0684fcb85a7e395aaa63",
+      "aggregatePlanId": "sha256:c2c11763d7f8316cdd5fc92d89a86c88626cd9c084d5d4d70d38903883fbeb31",
+      "webPlanId": "sha256:3f000222e81c1343f59c8e95c20557a6aff6998143006cd6b4f0c7ef04a6a95e",
+      "firstSequence": 1,
+      "repeatedNoOp": true,
+      "restartReceiptRestored": true,
+      "runtimeAfterMcpDisconnect": true,
+      "nativeTargets": [
+        {
+          "id": "android-xr",
+          "status": "blocked",
+          "executionMode": "native",
+          "proof": "environment-gated"
+        },
+        {
+          "id": "pcvr",
+          "status": "blocked",
+          "executionMode": "native",
+          "proof": "environment-gated"
+        }
+      ]
+    },
+    "node tools/browser-sky-racing.mjs": {
+      "status": "passed",
+      "start": {
+        "x": 0,
+        "y": 500,
+        "z": 180,
+        "yaw": 0,
+        "bank": 0,
+        "pitch": 0,
+        "airspeed": 20.5,
+        "vx": 0,
+        "vy": -0.2,
+        "vz": -18.8,
+        "elapsed": 0,
+        "distance": 0,
+        "glide": 397.58611836841897,
+        "sway": 0,
+        "wind": null,
+        "canopyCollapse": 0,
+        "chainVelocity": 0,
+        "recoveryLift": 0
+      },
+      "end": {
+        "x": 5.09272234733375,
+        "y": 492.765892282058,
+        "z": 141.4501679002289,
+        "yaw": 0.43304140489468956,
+        "bank": -0.1991627147765847,
+        "pitch": 0.30371252330565357,
+        "airspeed": 19.05235800611663,
+        "vx": 8.345668398939905,
+        "vy": -10.658214391253457,
+        "vz": -31.880127115744642,
+        "elapsed": 1.183333333333334,
+        "distance": 39.86106431191778,
+        "glide": 386.14390600115297,
+        "sway": 0.1147529346792894,
+        "wind": {
+          "x": 4.078346047140776,
+          "y": 0.6311978171985723,
+          "z": -14.31225753038846,
+          "lift": 1.2811978171985723,
+          "speed": 14.783635211754984,
+          "slope": 0.1500938270378925
+        },
+        "pullBack": 1,
+        "canopyCollapse": 0.9840771484954882,
+        "canopyMode": "pulling-in",
+        "chainVelocity": 0,
+        "recoveryLift": 0
+      },
+      "combo": 1,
+      "render": {
+        "calls": 19,
+        "triangles": 55714,
+        "visibleTiles": 285,
+        "totalTiles": 352,
+        "streaks": 138
+      },
+      "log": {
+        "climb": 0.910035341562215,
+        "bestClimb": 0.910035341562215,
+        "peakSpeed": 42.52468332869306,
+        "nearRidge": 0,
+        "bestRidge": 0,
+        "stamps": [
+          "Slingshot"
+        ]
+      },
+      "browserErrors": []
+    }
+  },
+  "profile": {
+    "browser": "149.0.7827.0",
+    "method": "node tools/profile-flight.mjs [dist directory]. Chromium SwiftShader, 960x540, 100 ms synthetic steps, one pixel synchronization. 10 warm-up frames then 100 samples per run. No screenshots during timing. Shared CPU, not display FPS.",
+    "firstPassBeforeDistantLOD": {
+      "baseline": {
+        "ms": {
+          "median": 124,
+          "p95": 260.6
+        },
+        "calls": {
+          "median": 24,
+          "p95": 24
+        },
+        "triangles": {
+          "median": 115694,
+          "p95": 115694
+        }
+      },
+      "trial": {
+        "ms": {
+          "median": 158.5,
+          "p95": 280.1
+        },
+        "calls": {
+          "median": 19,
+          "p95": 19
+        },
+        "triangles": {
+          "median": 95309,
+          "p95": 96584
+        }
+      }
+    },
+    "pairedRuns": [
+      {
+        "candidate": {
+          "ms": {
+            "median": 67.25,
+            "p95": 149.9
+          },
+          "calls": {
+            "median": 19,
+            "p95": 19
+          },
+          "triangles": {
+            "median": 55812,
+            "p95": 56456
+          }
+        },
+        "baseline": {
+          "ms": {
+            "median": 100.7,
+            "p95": 166.1
+          },
+          "calls": {
+            "median": 24,
+            "p95": 24
+          },
+          "triangles": {
+            "median": 115694,
+            "p95": 115694
+          }
+        }
+      },
+      {
+        "candidate": {
+          "ms": {
+            "median": 70.85,
+            "p95": 163.2
+          },
+          "calls": {
+            "median": 19,
+            "p95": 19
+          },
+          "triangles": {
+            "median": 55812,
+            "p95": 56456
+          }
+        },
+        "baseline": {
+          "ms": {
+            "median": 392,
+            "p95": 932.4
+          },
+          "calls": {
+            "median": 24,
+            "p95": 24
+          },
+          "triangles": {
+            "median": 115694,
+            "p95": 115694
+          }
+        }
+      }
+    ],
+    "replay": {
+      "matched": "All flight fields except clearance, full combo and slingshot results",
+      "distance": 480.7908902580147,
+      "score": 535,
+      "awards": 1,
+      "clearanceBefore": 363.1162259966584,
+      "clearanceAfter": 360.48879143383925
+    }
+  }
+}

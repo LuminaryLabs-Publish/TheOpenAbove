@@ -7,11 +7,14 @@ import "./grass-field.mjs";
 import "./flower-field.mjs";
 import "./semantic-domain-composition.mjs";
 
+import { OPEN_ABOVE_RELEASE_IDENTITY } from "../src/release-identity.js";
+const pin = OPEN_ABOVE_RELEASE_IDENTITY.engineCommit;
+assert.match(pin,/^[a-f0-9]{40}$/);
 const packageManifest = JSON.parse(readFileSync("package.json", "utf8"));
 const npmLockfile = JSON.parse(readFileSync("package-lock.json", "utf8"));
-assert.equal(packageManifest.dependencies.nexusengine, "github:LuminaryLabs-Dev/NexusEngine#2f262169adb5c061041c829d9134a2802a7c33d9", "Engine dependency must pin the immutable commit");
+assert.equal(packageManifest.dependencies.nexusengine, "github:LuminaryLabs-Dev/NexusEngine#"+pin, "Engine dependency must pin the immutable commit");
 const resolvedEngineSource = npmLockfile.packages["node_modules/nexusengine"].resolved;
-assert.ok(resolvedEngineSource.endsWith("#2f262169adb5c061041c829d9134a2802a7c33d9"), "Engine lock must resolve the declared immutable commit");
+assert.ok(resolvedEngineSource.endsWith("#"+pin), "Engine lock must resolve the declared immutable commit");
 
 const requiredFiles = [
   "index.html",

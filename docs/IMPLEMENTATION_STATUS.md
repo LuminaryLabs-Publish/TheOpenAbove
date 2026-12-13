@@ -1,6 +1,25 @@
 # Implementation Status
 
-## Release Integration
+## Current flight build · 2026-12-13
+
+The active browser game pins NexusEngine development branch `0.0.5` at `ad22fb4986b65656cdd8015c92677c3f66905d8c`. The package still reports 0.0.4. Build diagnostics and smoke tests compare the dependency and lock against the release identity. Older entries below describe prior builds.
+
+- Open the flight log with **P** or **Flight log** to pause. Choose any unvisited cloud to highlight it in amber and point the compass at it. After a visit the compass resumes nearest-cloud guidance. Resume with P or the button. **R** starts a fresh flight.
+- Five optional stamps track a three-cloud chain, a 10 m climb, a dive recovery, five seconds of low flight and 5 km travelled. They award no extra speed or points. All 13 original clouds, steering, flare, earned momentum and separate slingshot rewards remain available.
+- The lift hint compares rising air in three directions. The vertical speed display warns when a straight-line projection comes within 30 m of terrain over the next three seconds. These are estimates. Actual steering and wind can change the trajectory.
+- Physics uses a prepared heightfield on the visible near mesh with the higher of the original analytic floor and mesh height, plus the existing 19 m minimum clearance. Outside the mesh, the analytic surface continues. Distant tiles simplify beyond 5 km and return to full detail inside 4.5 km. Each keeps all 40 edge segments. The render pass uses NexusEngine box visibility, one terrain draw and batched rigging. Three.js is cached separately.
+
+### Reproduce the checks
+
+Run `npm ci --ignore-scripts --no-audit --no-fund`, `npm run build`, `npm run showcase:prove` and `node tools/browser-sky-racing.mjs` with Chromium installed. The browser smoke covers the active game. The native plan still selects the legacy balloon kernel. PCVR and Android XR remain environment-gated.
+
+Run `node tools/profile-flight.mjs` against dist and pass another build directory as the first argument to measure a baseline. Set `FLIGHT_FRAMES` to a local directory to capture screenshots on a separate run. The benchmark forces a one-pixel GPU readback and controls simulation time. It measures a specific flight on software WebGL. It does not establish real-time GPU or headset performance.
+
+The first trial regressed from 124 to 158.5 ms median despite fewer draws. Adding stitched distance detail and reducing index uploads brought the final medians to 67.25 and 70.85 ms. Baseline runs varied from 100.7 to 392 ms. Use submission counts for the reproducible comparison. Median draws fell from 24 to 19 and triangles from 115,694 to 55,812. The 481 m replay retained the same position, 535 points and one slingshot. End clearance fell by 2.63 m because the drawn triangle was higher than the analytic surface.
+
+[Validation data](../.agent/evidence/2026-12-13-ridge-flight/validation.json) · [Flight view](../.agent/evidence/2026-12-13-ridge-flight/flight.jpg)
+
+## Earlier release integration
 
 The `release-integration/nexusengine-0.0.4-showcase-20260802` branch consumes
 NexusEngine candidate commit `16aee598c06efcb7b511e4827ee3f7e23ce3549b`.
@@ -55,6 +74,6 @@ Meadow Lift now instantiates in-world thermal and wind-gate markers and a destin
 
 ## 2026-12-13 Engine candidate
 
-The game now pins NexusEngine `2f262169adb5c061041c829d9134a2802a7c33d9` from the 0.0.5 development branch. The package version remains 0.0.4. The previous immutable pin was `8a60167fc945109408851c586a9355b1147438d5`.
+The earlier build pinned NexusEngine `2f262169adb5c061041c829d9134a2802a7c33d9` from the 0.0.5 development branch. The package version remains 0.0.4. The previous immutable pin was `8a60167fc945109408851c586a9355b1147438d5`.
 
 Local verification used the packed Engine tree. The 20 game checks and Vite production build passed. The showcase verified repeated application, restored receipts and execution after MCP disconnection for the legacy flight kernel. The active Three.js parasail scene loaded twice in Chromium with software WebGL, started flight and moved under steering input without page errors. Hardware performance and complete Engine Physics and Render adoption remain open.

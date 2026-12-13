@@ -23,9 +23,20 @@ export function createCloudComboVisualKit(scene,zones=[]){
       index++;
     }
   }
+  const original=mesh.instanceColor?.array.slice();
+  function highlight(id){
+    if(!original)return;
+    mesh.instanceColor.array.set(original);
+    const selected=zones.findIndex(zone=>zone.id===id);
+    if(selected>=0){
+      color.set("#ffbd63");
+      for(let i=0;i<6;i++)mesh.setColorAt(selected*6+i,color);
+    }
+    mesh.instanceColor.needsUpdate=true;
+  }
   mesh.instanceMatrix.needsUpdate=true;
   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   mesh.frustumCulled=false;scene.add(mesh);
-  return Object.freeze({id:CLOUD_COMBO_VISUAL_KIT_ID,mesh,
+  return Object.freeze({id:CLOUD_COMBO_VISUAL_KIT_ID,mesh,highlight,
     dispose(){scene.remove(mesh);geometry.dispose();material.dispose();}});
 }

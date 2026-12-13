@@ -56,11 +56,38 @@ h1 span{display:block;color:#cde8eb;font-size:.57em;font-style:italic;margin-lef
 .boot button{padding:12px 24px;background:var(--cream);border:0;color:#072534;font-weight:800;cursor:pointer}
 .mobile-controls{display:none;position:fixed;z-index:6;left:12px;right:12px;bottom:130px;justify-content:space-between;pointer-events:none}
 .control-group{display:flex;gap:6px}
-.control-group button{pointer-events:auto;touch-action:none;width:54px;height:52px;border:1px solid #d6f5ee70;color:#fff;background:#09273890;border-radius:10px;font-size:18px;font-weight:800}
+.control-group button{pointer-events:auto;touch-action:none;width:min(13.5vw,54px);height:48px;border:1px solid #d6f5ee70;color:#fff;background:#09273890;border-radius:10px;font-size:18px;font-weight:800}
 .control-group button.active{background:#71dce099}
 @media(max-width:760px){.top-bar{padding:18px 18px}.tag{display:none}.race-progress{top:62px}.race-progress strong{font-size:19px}.direction-wrap{top:18%}.hud{bottom:16px}.metric-group{gap:16px}.metric-number{font-size:33px}.metric-compact{font-size:20px}.metric-label{font-size:8px}.controls-help{display:none}.mobile-controls{display:flex}.rule{width:150px}.menu{backdrop-filter:blur(4px)}.menu-inner{padding:0 8px}.menu-copy{font-size:13px}.eyebrow{font-size:10px}}
 @media(max-height:620px){.mobile-controls{bottom:100px}.direction-wrap{top:17%}.hud{bottom:10px}.metric-number{font-size:27px}.menu-copy{display:none}.menu-subtitle{margin:18px 0}.primary-button{margin-top:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+#logButton{position:fixed;top:62px;right:4vw;z-index:5;cursor:pointer;border:1px solid #ffffff52;background:#0a2b33a6;color:var(--cream);border-radius:24px;padding:8px 14px;font-size:11px;letter-spacing:.12em}
+#vario{color:var(--ice);font-size:15px;font-weight:700;letter-spacing:.08em}
+#vario.risk,#achieved{color:var(--gold)}
+#log{position:fixed;z-index:12;inset:0;margin:auto;width:min(460px,94vw);height:fit-content;max-height:94vh;overflow:auto;background:#0b252eef;padding:28px;border:1px solid #fff4;border-radius:15px;line-height:1.6;font-size:14px}
+#destination{display:block;margin:5px 0 14px;padding:10px;width:100%;border:1px solid #7ba69c;background:#133943;color:#f4ecd7;font:inherit;border-radius:6px}
+#log h2{margin:0 0 8px;font-size:28px}
+#log .primary-button{margin-top:10px}
+#log ul{padding-left:18px;color:#bee0db}
+@media(max-width:760px){#logButton{top:14px;font-size:10px;padding:6px 9px}.brand{max-width:50%}.direction-wrap{top:19%}#toast{top:32%;width:80vw;font-size:10px}#vario{font-size:11px}}
+@media(max-width:760px){
+  .hud,.hud-left,.hud-right{gap:6px}
+  .mobile-controls{bottom:145px}
+  .control-group{gap:min(1vw,6px)}
+  .metric-label{letter-spacing:.11em}
+  .metric-group{gap:9px}
+  .metric-number{font-size:26px}
+  .boost{width:min(43vw,175px)}
+  #log{padding:20px}
+}
+@media(max-width:760px) and (max-height:570px){
+  .brand,.race-progress small{display:none}
+  .race-progress{top:10px;left:16px;transform:none;text-align:left}
+  .direction-wrap{top:5%}
+  #direction{width:30px;height:30px}
+  #toast{top:24%}
+  .mobile-controls{bottom:122px}
+}
 </style>
 </head>
 <body>
@@ -75,18 +102,29 @@ h1 span{display:block;color:#cde8eb;font-size:.57em;font-style:italic;margin-lef
 <div class="hud" aria-label="Flight instruments">
 <div class="hud-left">
 <div class="metric-group"><div><div class="metric-label">GLIDE SPEED</div><div><span class="metric-number" id="speedValue">94</span><span class="metric-unit">KM/H</span></div></div><div><div class="metric-label">ALTITUDE</div><div><span class="metric-compact" id="altValue">230</span><span class="metric-unit">M</span></div></div></div>
-<div class="rule"></div><div class="metric-label">WIND LIFT<div class="boost"><div id="boostFill"></div></div></div>
+<div class="rule"></div><div class="metric-label"><span id="liftHint">WIND LIFT</span><div class="boost"><div id="boostFill"></div></div></div>
 <div class="metric-label" id="canopyStatus">CANOPY FULLY OPEN</div>
 <div class="controls-help">W PULL BACK IN LIFT &nbsp; HOLD SPACE TO DIVE · RELEASE + W TO SLINGSHOT &nbsp; A/D STEER &nbsp; SHIFT FLARE &nbsp; P PAUSE &nbsp; R RESTART</div>
 </div>
-<div class="hud-right"><div class="metric-label">TIME ALOFT</div><div class="metric-number" id="timeValue">00:00</div><div class="metric-label">READ THE WIND · RIDE THE RIDGES</div></div>
+<div class="hud-right"><div class="metric-label">TIME ALOFT</div><div class="metric-number" id="timeValue">00:00</div><div id="vario"></div><div id="distance" class="metric-label"></div></div>
 </div>
 <div class="mobile-controls" aria-label="Touch flight controls">
-<div class="control-group"><button data-control="left" aria-label="Turn left">◀</button><button data-control="right" aria-label="Turn right">▶</button></div>
+<div class="control-group"><button data-control="left" aria-label="Turn left">◀︎</button><button data-control="right" aria-label="Turn right">▶︎</button></div>
 <div class="control-group"><button data-control="up" aria-label="Climb">▲</button><button data-control="down" aria-label="Descend">▼</button><button data-control="brake" aria-label="Brake">−</button><button data-control="boost" aria-label="Collapse canopy">+</button></div>
 </div>
+<button hidden id="logButton" type="button">FLIGHT LOG · P</button>
+<section id="log" hidden aria-label="Paused flight log">
+<div class="eyebrow">PAUSED · OPTIONAL CHALLENGES</div>
+<h2>Flight log</h2>
+<div id="logData"></div><div id="records"></div>
+<label for="destination">Navigation · choose a cloud or follow the nearest</label>
+<select id="destination"></select>
+<p id="achieved"></p>
+<ul><li>Cloud chain · skim three different clouds</li><li>Thermal climb · gain 10 m in one updraft</li><li>Slingshot · dive, release, then pull back in lift</li><li>Ridge glide · stay above 20 m and within 100 m of terrain for five seconds</li><li>Cross country · fly five kilometres</li></ul>
+<button id="resume" class="primary-button" type="button">RESUME FLIGHT</button>
+</section>
 <div id="toast" role="status" aria-live="polite"></div>
-<section class="menu" id="menu" aria-label="Race menu" hidden>
+<section class="menu" id="menu" aria-label="Flight menu" hidden>
 <div class="menu-inner">
 <div class="eyebrow">01 / THE RIDGE AIR ROUTE</div>
 <h1 id="menuTitle">THE OPEN <span>ABOVE</span></h1>
