@@ -40,10 +40,11 @@ export function flightSound(){
     if(!ctx||ctx.state!=="running"||!available||p.mute)return;
     const speed=Math.min(1,f.horizontalSpeed/100);
     const brakes=f.leftBrake+f.rightBrake;
-    set(300+speed*750+Math.max(0,f.vy)*90,filter.frequency);
+    const turbine=f.mode==="jet";
+    set(turbine?920+540*f.energy:300+speed*750+Math.max(0,f.vy)*90,filter.frequency);
     set(p.wind*(.17+speed*.45+Math.min(.16,Math.abs(f.vy)*.02)),channels.wind.gain);
-    set(p.fabric*(.016+.1*(1-f.pressure)+.14*Math.min(1,f.recoveryLift)),channels.fabric.gain);
-    set(p.harness*(.07+.57*brakes),channels.harness.gain);
+    set(p.fabric*f.inflation*(.016+.1*(1-f.pressure)+.14*Math.min(1,f.recoveryLift)),channels.fabric.gain);
+    set(p.harness*(turbine?.85:.07+.57*brakes),channels.harness.gain);
     set(570+Math.max(0,f.vy)*65,variometer.frequency);
     set(p.vario*(f.vy>.4&&f.elapsed%.75<.14?.065:0),channels.vario.gain,.016);
     set(p.music*(.015+.009*Math.sin(.36*f.elapsed)),channels.music.gain);

@@ -1,3 +1,4 @@
+import {atmosphere} from "./alpine-fx.js";
 import {createExpedition} from "./expedition.js";
 
 import {flightClearance,scanLift} from "./ridge-field.js";
@@ -37,7 +38,7 @@ function createWindStreaks(scene){
   const material=new THREE.MeshBasicMaterial({color:"#ffffff",transparent:true,opacity:.7,depthWrite:false});
   const mesh=new THREE.InstancedMesh(cylinder,material,count);
   mesh.frustumCulled=false;
-  const colors=[new THREE.Color("#bcefe9"),new THREE.Color("#91d9ed"),new THREE.Color("#f2c38c")];
+  const colors=[new THREE.Color("#bcefe9"),new THREE.Color("#72d2ff"),new THREE.Color("#ffa44e")];
   const dummy=new THREE.Object3D(),axis=new THREE.Vector3(0,1,0),vector=new THREE.Vector3();
   const seeds=Array.from({length:count},(_,i)=>{
     const angle=hash(i,1)*Math.PI*2;
@@ -63,7 +64,8 @@ function createWindStreaks(scene){
       dummy.position.set(x,y+w.y*drift*.075,z);
       dummy.quaternion.setFromUnitVectors(axis,vector);
       const length=seed.length+(Math.max(0,w.lift)*7);
-      dummy.scale.set(i<130?.62:1,length,.8);
+      const near=THREE.MathUtils.smoothstep(Math.hypot(seed.x,y-state.y,z-state.z),45,320);
+      dummy.scale.set((i<130?.79:1.15)*near,length*(.42+.58*near),.94*near);
       dummy.updateMatrix();mesh.setMatrixAt(written,dummy.matrix);mesh.setColorAt(written++,colors[w.y>1.7?2:w.y<0?1:0]);
     }
     mesh.count=written;mesh.instanceMatrix.needsUpdate=true;
@@ -73,9 +75,9 @@ function createWindStreaks(scene){
 }
 function controls(active){
   const keys=new Set(),pointer=new Set(),listeners=new AbortController();
-  let touch=false;
-  const kd=e=>{if(!active()||e.target.closest?.("button,select,input"))return;if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code))e.preventDefault();touch=false;keys.add(e.code);};
-  const ku=e=>keys.delete(e.code),blur=()=>{keys.clear();pointer.clear();document.querySelectorAll("[data-control]").forEach(b=>b.classList.remove("active"))};
+  let touch=false,toggle=false;
+  const kd=e=>{if(!active()||e.target.closest?.("button,select,input"))return;if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code))e.preventDefault();if(e.code==="KeyC"&&!e.repeat)toggle=true;touch=false;keys.add(e.code);};
+  const ku=e=>keys.delete(e.code),blur=()=>{toggle=false;keys.clear();pointer.clear();document.querySelectorAll("[data-control]").forEach(b=>b.classList.remove("active"))};
   addEventListener("keydown",kd);addEventListener("keyup",ku);addEventListener("blur",blur);
   for(const button of document.querySelectorAll("[data-control]")){
     const type=button.dataset.control;
@@ -85,7 +87,10 @@ function controls(active){
     button.addEventListener("pointerdown",down,{signal});button.addEventListener("pointerup",up,{signal});
     button.addEventListener("pointercancel",up,{signal});button.addEventListener("lostpointercapture",up,{signal});
   }
+  $("cut").addEventListener("click",()=>{if(active()){toggle=true;$("game").focus()}},{signal:listeners.signal});
+  function consume(){const value=toggle;toggle=false;return value}
   return {get touch(){return touch},clear:blur,read:()=>({
+    toggle:consume(),jet:keys.has("KeyJ")||pointer.has("jet"),
     turn:Number(keys.has("KeyD")||keys.has("ArrowRight")||pointer.has("right"))-
       Number(keys.has("KeyA")||keys.has("ArrowLeft")||pointer.has("left")),
     lift:Number(keys.has("KeyW")||keys.has("ArrowUp")||pointer.has("up"))-
@@ -123,15 +128,15 @@ export function startParasail(){
     fragmentShader:`uniform float sun; varying vec3 ray;
     void main(){
       vec3 d=normalize(ray);
-      float light=max(0.,dot(d,normalize(vec3(-.57,.115+.45*sun,-1.))));
-      vec3 c=mix(mix(vec3(.79,.83,.82),vec3(.77,.87,.96),sun),vec3(.10,.44,.71),smoothstep(-.06,.59,d.y));
+      float light=max(0.,dot(d,normalize(vec3(-.5,sun,-.8660254))));
+      vec3 c=mix(mix(vec3(.79,.83,.82),vec3(.77,.87,.96),smoothstep(.26,1.36,sun)),vec3(.10,.44,.71),smoothstep(-.06,.59,d.y));
       c+=vec3(.42,.21,.075)*pow(light,30.)+vec3(.44,.46,.42)*smoothstep(.9994,.99985,light);
       gl_FragColor=vec4(c,1.);
     }`
   }));
   sky.renderOrder=1;scene.add(sky);
   const canopy=createCanopyRider();scene.add(canopy.root);
-  const ribbons=createWindStreaks(scene);
+  const ribbons=createWindStreaks(scene),fx=atmosphere(scene);
   const combos=createCloudComboDomain({heightAt:terrainHeight});
   const slingshot=createDiveSlingshotService();
   const comboClouds=createCloudComboVisualKit(scene,combos.zones);
@@ -141,6 +146,7 @@ export function startParasail(){
   let flight=createParasailState(),started=false,paused=false,disposed=false;
   let guidance="off",target=null,frame=0,last=performance.now(),acc=0;
   let yawView=0,viewDistance=16,skyTime=0,lastAction=0,guardUntil=0,guardDelta=0;
+  const handheld=matchMedia("(pointer:coarse)");
   const input=controls(()=>started&&!paused);
   const score=()=>combos.current.score+expedition.snapshot().bonus;
   const panel=flightPanel({zones:combos.zones,expedition,trail,
@@ -186,13 +192,18 @@ export function startParasail(){
     const prev=flight;
     flight=advanceParasail(prev,{...controls,chainVelocity:combos.current.momentum},dt,ground);
     const t=flight.elapsed;
+    if(controls.toggle||controls.jet)lastAction=t;
+
+    for(const [key,label] of [["precision","Precision opening"],["ridge","Ridge runner"],["jetClimb","Rocket climb"]]){
+      if(flight[key]&&!prev[key]){notices.add("✓ "+label,2);fx.celebrate(t)}
+    }
     if(flight.clearanceCorrection>0){
       if(t>guardUntil)guardDelta=0;
       guardDelta+=flight.clearanceCorrection;
       guardUntil=t+1.4;
     }
     const was=slingshot.snapshot().phase;
-    const recovery=slingshot.update(flight,{held:controls.collapse,pullBack:controls.lift,dt});
+    const recovery=slingshot.update(flight,{held:flight.mode==="glide"&&controls.collapse,pullBack:flight.mode==="glide"?controls.lift:0,dt});
     const {phase,awards}=slingshot.snapshot();
     if(phase!=="recovering"||controls.lift>0)notices.dismissPrompt();
     if(recovery){
@@ -211,9 +222,9 @@ export function startParasail(){
     const completed=expedition.observe(prev,flight,e);
     if(completed)notices.add("Expedition · +1,500 pts",2);
     if(e){
-      comboClouds.visit(e.id,t);
+      fx.celebrate(t);comboClouds.visit(e.id,t);
       notices.add("Cloud "+e.id.slice(-2)+" · ×"+e.combo+" · "+gainLabel(e.applied,flight.chainVelocity));
-      if(e.id===guidance)guidance="off";
+      if(e.id===guidance)guidance=expedition.snapshot().selected.find(id=>!expedition.snapshot().visited.includes(id))??"off";
       selectTarget();
       if(e.combo===13)notices.add("All clouds · Open your journal",2,4);
     }
@@ -225,32 +236,33 @@ export function startParasail(){
   function draw(dt){
     const reduced=prefs.reduced||prefs.low;
     const midday=prefs.weather==="Midday",mist=prefs.weather==="Mist";
-    sun.value=midday?1:0;
+    sun.value=midday?1.36:.26;
     scene.fog.density=mist?.00044:.000216;
     scene.fog.color.set(midday?"#bfdcea":"#b7ced6");
-    light.position.set(-3300,midday?6900:2700,-2600);
+    light.position.set(-.5,sun.value,-.8660254);
     light.color.set(midday?"#fff5de":"#ffcb98");
     light.intensity=mist?1.6:midday?2.5:3.2;
     mark=performance.now();canopy.update(flight);sample("wing");
     const drift=!started&&!prefs.reduced?.065*Math.sin(skyTime*.23):0;
     const aim=flight.yaw+(prefs.look&&!prefs.reduced&&started?-flight.bank*.15:0)+drift;
     yawView=dt&&prefs.look&&!prefs.reduced?yawView+(aim-yawView)*(1-Math.exp(-7*dt)):aim;
-    const distance=Math.max(16.8,10.5/camera.aspect)+(flight.glide<130&&!prefs.reduced?2.5:0);
+    const distance=(.252+.748*flight.inflation)*Math.max(14.65,10.5/camera.aspect)+(flight.glide<130&&!prefs.reduced?2.5:0);
     viewDistance=dt?viewDistance+(distance-viewDistance)*(1-Math.exp(-3*dt)):distance;
     const sin=Math.sin(yawView),cos=Math.cos(yawView);
     const pitch=!started&&camera.aspect<.9?.5:.22;
-    camera.position.set(flight.x-sin*viewDistance,flight.y+4+viewDistance*pitch,flight.z+cos*viewDistance);
-    const offset=started?0:-Math.min(.52,Math.max(0,camera.aspect-1)*.68)*viewDistance;
+    const focus=THREE.MathUtils.clamp((viewDistance/Math.max(14.65,10.5/camera.aspect)-.252)/.748,0,1);
+    camera.position.set(flight.x-sin*viewDistance,flight.y+1.35+2.65*focus+1.48*(1-focus)*(1-focus)+viewDistance*pitch,flight.z+cos*viewDistance);
+    const offset=started?0:-Math.min(.475,Math.max(0,camera.aspect-1)*.68)*viewDistance;
     const portrait=!started&&camera.aspect<.9;
-    look.set(flight.x+cos*offset,flight.y+3.9-(portrait?viewDistance*.46:0),flight.z+sin*offset);
+    look.set(flight.x+cos*offset,flight.y+.32+3.58*focus-(portrait?viewDistance*.46:0),flight.z+sin*offset);
     camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+10);
     camera.lookAt(look);sky.position.copy(camera.position);
     camera.fov+=(67+(prefs.reduced?0:5*Math.min(1,flight.recoveryLift/.5))-camera.fov)*(1-Math.exp(-4*dt));
     camera.updateProjectionMatrix();
     const time=started?flight.elapsed:skyTime;
     sample("camera");
-    const inside=mountains.update(camera,flight,time,reduced);sample("terrain");
-    ribbons.update(flight,inside,reduced);sample("wind");comboClouds.update(flight.elapsed,reduced);
+    const inside=mountains.update(camera,flight,time,reduced,sun.value,mist?.32:1);sample("terrain");
+    fx.update(flight,reduced,mist,inside);ribbons.update(flight,inside,reduced);sample("wind");comboClouds.update(flight.elapsed,reduced);
     clouds.update(time,reduced,mist);birds(flight,time,reduced);sample("cloudsAndBirds");
     renderer.render(scene,camera);sample("submit");
   }
@@ -262,21 +274,30 @@ export function startParasail(){
     notices.update(dt,warning);
     instruments.classList.toggle("quiet",(elapsed-lastAction>6||Math.abs(f.bank)>.36)&&!warning&&!$("toast").textContent);
     $("vario").textContent=f.clearanceCorrection>0?"Guard active":(f.vy>=0?"↑ ":"↓ ")+Math.abs(f.vy).toFixed(1)+" m/s";
+    $("jet").title=f.mode==="glide"?"Cut canopy before using the jet":"Hold to fire. Pull to climb.";
+    $("cut").title=f.mode==="glide"?"Release canopy":"Deploy new wing";
+    $("cut").disabled=f.mode==="opening";
+    $("cut").textContent=(f.mode==="glide"?"Cut":f.mode==="opening"?Math.round(f.inflation*100)+"%":"Open")+(handheld.matches?"":" · C");
+    $("jet").disabled=f.mode==="glide"||f.mode==="opening";
+    $("jet").style.setProperty("--fuel",Math.round(f.energy*100)+"%");
+    $("jet").textContent=(f.lockout?"Cool":handheld.matches?"Hold Jet":"Jet · J")+" "+Math.round(f.energy*100)+"%";
     $("boostFill").style.bottom=clamp(f.glide/12,0,98)+"%";
     $("altValue").textContent=Math.round(f.glide);
     $("speedValue").textContent=Math.round(f.horizontalSpeed*3.6);
     $("timeValue").textContent=timer(elapsed);
-    $("canopyStatus").textContent=f.canopyCollapse>.07?"CANOPY "+Math.round(f.canopyCollapse*100)+"% PULLED IN":"Wing "+Math.round(f.pressure*100)+"%";
+    $("canopyStatus").textContent=f.mode!=="glide"?({fall:"Freefall",jet:"Thrust",opening:"Opening"})[f.mode]:f.canopyCollapse>.07?"CANOPY "+Math.round(f.canopyCollapse*100)+"% PULLED IN":"Wing "+Math.round(f.pressure*100)+"%";
     $("liftHint").textContent=lift?"Lift "+lift.label.toLowerCase()+" · "+lift.speed.toFixed(1):"No lift ahead";
     $("progressValue").textContent="×"+combo.combo;
     $("comboScore").textContent=score().toLocaleString()+" PTS";
-    $("distance").textContent=timer(elapsed)+" · "+(f.distance/1000).toFixed(1)+" km";
+    const trip=expedition.snapshot();
+    $("distance").textContent=trip.selected.length?"Expedition "+trip.hits+"/"+trip.selected.length:timer(elapsed)+" · "+(f.distance/1000).toFixed(1)+" km";
     if(guidance==="near"&&combos.nearest(f)?.id!==target?.id)selectTarget();
     $("guide").hidden=!target;
     if(target){
       const angle=Math.atan2(target.x-f.x,f.z-target.z)-f.yaw;
       $("direction").style.transform="rotate("+angle+"rad)";
-      $("gateDistance").textContent=nameOf(target)+" · "+Math.round(Math.hypot(target.x-f.x,target.y-f.y,target.z-f.z))+" m";
+      const diff=target.y-f.y;
+      $("gateDistance").textContent=nameOf(target)+" · "+Math.round(Math.hypot(target.x-f.x,target.y-f.y,target.z-f.z))+" m"+(Math.abs(diff)>25?(diff>0?" ↑":" ↓")+Math.round(Math.abs(diff))+" m":"");
     }
   }
   let lastSky=-1;
@@ -318,12 +339,12 @@ export function startParasail(){
     expedition:expedition.snapshot(),score:score(),slingshot:slingshot.snapshot(),paused,log:log.snapshot(),
     ui:{panel:logUI.open?document.querySelector("[data-page][aria-pressed=true]")?.dataset.page:null,
       notices:notices.state(),prefs:{...prefs},time:timer(flight.elapsed),audio:audio.state,guide:guidance},
-    render:{timingMs:{...timing},geometries:renderer.info.memory.geometries,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,frame,
+    render:{discarded:canopy.castoffs.length,timingMs:{...timing},geometries:renderer.info.memory.geometries,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,frame,
       visibleTiles:mountains.visible,totalTiles:mountains.total,streaks:ribbons.mesh.count},
     forecast:flightClearance(flight,ground),landmarks:[...trail.found],trackPoints:trail.points.length,
     route:{target:target?.id??null,current:combos.current.combo,total:combos.zones.length,started},
     atmosphere:{drawDistance:camera.far,wind:flight.wind&&{...flight.wind}},terrain:{sampleHeight:ground(flight.x,flight.z),meshHeight:mountains.field.surface(flight.x,flight.z),stationBase:mountains.cable.base,wireClearance:mountains.cable.minWireHeight}}),
-    dispose(){disposed=true;listeners.abort();input.dispose();comboClouds.dispose();clouds.dispose();audio.dispose();
+    dispose(){disposed=true;listeners.abort();input.dispose();canopy.dispose();comboClouds.dispose();clouds.dispose();audio.dispose();
       scene.traverse(item=>{item.geometry?.dispose?.();item.material?.dispose?.()});renderer.dispose()}
   };
 }

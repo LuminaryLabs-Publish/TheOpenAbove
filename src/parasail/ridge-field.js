@@ -20,11 +20,14 @@ function distantIndices(x,z,columns){
 }
 
 // The near mesh and collision query share the same diagonal. Local +Z points north.
-export function ridgeField(nx=160,nz=220,west=-8900,south=2400){
-  const dx=17800/160,dz=27000/220,columns=nx+1;
+export function ridgeField(nx=160,nz=220,west=-8900,south=2400,river=false){
+  const dx=17800/160/(river?4:1),dz=27000/220/(river?2:1),columns=nx+1;
   const heights=[],positions=[],tiles=[];
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
-    const x=west+i*dx,z=south-j*dz,h=Math.fround(terrainHeight(x,z));
+    const x=west+i*dx,z=south-j*dz;
+    // Stitch the extra channel rows to the coarser valley walls.
+    const edge=river&&(i===0||i===nx)&&j%2===1;
+    const h=Math.fround(edge?(terrainHeight(x,z+dz)+terrainHeight(x,z-dz))*.5:terrainHeight(x,z));
     heights.push(h);positions.push(x,h,z);
   }
   const contact=prepareHeightfield({id:"ridge",type:"heightfield",columns,rows:nz+1,

@@ -10,9 +10,9 @@ export function createFlightLog(){
   function observe(flight,combo,recoveries,dt){
     const f=flight,r=record;
     r.peakSpeed=Math.max(r.peakSpeed,Math.hypot(f.vx,f.vz));
-    r.climb=f.vy>0&&f.wind.y>0? r.climb+f.vy*dt:0;
+    r.climb=(!f.mode||f.mode==="glide")&&f.vy>0&&f.wind.y>0? r.climb+f.vy*dt:0;
     r.bestClimb=Math.max(r.bestClimb,r.climb);
-    r.nearRidge=f.glide>20&&f.glide<=100?r.nearRidge+dt:0;
+    r.nearRidge=(!f.mode||f.mode==="glide")&&f.glide>20&&f.glide<=100?r.nearRidge+dt:0;
     r.bestRidge=Math.max(r.bestRidge,r.nearRidge);
     if(combo>=3)award("Cloud chain");
     if(r.climb>=10)award("Thermal climb");

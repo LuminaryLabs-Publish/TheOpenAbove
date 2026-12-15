@@ -1,3 +1,4 @@
+import {equipment,harness,ballistic} from "./aerodynamics.js";
 // Renderer-neutral wind and parasail dynamics.
 import {resolveWindRidingSteering} from "../domains/parasailing/wind-riding/steering-kit.js";
 import {advanceCanopyCollapse} from "../domains/parasailing/canopy/collapse-kit.js";
@@ -67,12 +68,27 @@ export function windAt(x,y,z,time=0){
     slope:rise};
 }
 export function createParasailState(){
-  return {clearanceCorrection:0,protectedRise:0,verticalRate:-.2,solverVy:-.2,horizontalSpeed:18.8,pressure:1,leftBrake:0,rightBrake:0,x:0,y:500,z:180,yaw:0,bank:0,pitch:0,airspeed:20.5,
+  return {...equipment(),clearanceCorrection:0,protectedRise:0,verticalRate:-.2,solverVy:-.2,horizontalSpeed:18.8,pressure:1,leftBrake:0,rightBrake:0,x:0,y:500,z:180,yaw:0,bank:0,pitch:0,airspeed:20.5,
     vx:0,vy:-.2,vz:-18.8,elapsed:0,distance:0,glide:0,sway:0,wind:null,canopyCollapse:0,chainVelocity:0,recoveryLift:0};
 }
 export function advanceParasail(state,control={},dt=1/60,ground=terrainHeight){
   const d=clamp(Number(dt)||0,0,1/20);
   const w=windAt(state.x,state.y,state.z,state.elapsed);
+  const chainVelocity=Math.min(80,Math.max(0,Number(state.chainVelocity)||0,Number(control.chainVelocity)||0));
+  const e=harness(state,control,w,d);
+  const vector=e.mode==="glide"?glideVector(state,control,w,d,chainVelocity):ballistic(state,control,w,d,e,chainVelocity);
+  const {vx,vy,vz}=vector;
+  const x=state.x+vx*d,z=state.z+vz*d;
+  const surface=ground(x,z),minHeight=surface+19;
+  const y=Math.max(minHeight,state.y+vy*d);
+  const clearanceCorrection=Math.max(0,minHeight-(state.y+vy*d));
+  const protectedRise=(state.protectedRise||0)+clearanceCorrection;
+  const verticalRate=d?(y-state.y)/d:0;
+  if(e.mode==="glide"&&state.mode==="opening"&&e.drop>=35&&y-surface>=35&&y-surface<=150)e.precision=true;
+  return {...e,...vector,solverVy:vy,verticalRate,clearanceCorrection,protectedRise,horizontalSpeed:Math.hypot(vx,vz),x,y,z,vy:y===minHeight?0:vy,
+    elapsed:state.elapsed+d,distance:state.distance+Math.hypot(vx*d,vy*d,vz*d),glide:y-surface,wind:w,chainVelocity};
+}
+function glideVector(state,control,w,d,chainVelocity){
   const canopy=advanceCanopyCollapse({fraction:state.canopyCollapse,held:control.collapse,dt:d});
   const line=side=>smooth(side<0?state.leftBrake:state.rightBrake,
     clamp(control.brake?1:side*(Number(control.turn)||0),0,1),8,d);
@@ -83,7 +99,6 @@ export function advanceParasail(state,control={},dt=1/60,ground=terrainHeight){
     pullBack:control.lift,flare:Boolean(control.brake),dt:d});
   const {airspeed,yaw,bank,pitch:canopyPitch}=controlState;
   // Cloud combo velocity is persistent: no timer, air drag or transition silently resets it.
-  const chainVelocity=Math.min(80,Math.max(0,Number(state.chainVelocity)||0,Number(control.chainVelocity)||0));
   const forwardX=Math.sin(yaw)*(airspeed+chainVelocity);
   const forwardZ=-Math.cos(yaw)*(airspeed+chainVelocity);
   const drag=controlState.flare?2.5:1.7;
@@ -104,17 +119,9 @@ export function advanceParasail(state,control={},dt=1/60,ground=terrainHeight){
   const recoveryAssist=recoveryLift>0?5.2*Math.min(1,recoveryLift/.55):0;
   const vy=smooth(state.vy,clamp(collapsedTarget+recoveryAssist,-16,8),
     recoveryLift>0?2.5:canopy.fraction>.2?2.7:1.55,d);
-  const x=state.x+vx*d,z=state.z+vz*d;
-  const surface=ground(x,z),minHeight=surface+19;
-  const y=Math.max(minHeight,state.y+vy*d);
-  const clearanceCorrection=Math.max(0,minHeight-(state.y+vy*d));
-  const protectedRise=(state.protectedRise||0)+clearanceCorrection;
-  const verticalRate=d?(y-state.y)/d:0;
   const sway=smooth(state.sway,controlState.steer*.24+Math.sin(state.elapsed*1.08)*.023,2.3,d);
-  return {solverVy:vy,verticalRate,clearanceCorrection,protectedRise,horizontalSpeed:Math.hypot(vx,vz),pressure,leftBrake,rightBrake,x,y,z,yaw,bank,pitch:canopyPitch,airspeed,vx,vy:y===minHeight?0:vy,vz,
-    elapsed:state.elapsed+d,distance:state.distance+Math.hypot(vx*d,vy*d,vz*d),
-    glide:Math.max(0,y-surface),sway,wind:w,pullBack:controlState.pullBack,
-    canopyCollapse:canopy.fraction,canopyMode:canopy.mode,chainVelocity,recoveryLift};
+  return {pressure,leftBrake,rightBrake,yaw,bank,pitch:canopyPitch,airspeed,vx,vy,vz,
+    sway,pullBack:controlState.pullBack,canopyCollapse:canopy.fraction,canopyMode:canopy.mode,recoveryLift};
 }
 export function makeAirRoutes(){
   return Array.from({length:9},(_,i)=>{

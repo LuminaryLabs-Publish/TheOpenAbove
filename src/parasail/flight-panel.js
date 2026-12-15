@@ -62,6 +62,14 @@ export function flightPanel({zones,trail,expedition,destinationChanged,preferenc
       const dy=Math.round(next.y-flight.y),w=windAt(next.x,next.y,next.z,flight.elapsed);
       $("routeDetail").textContent=nameOf(next)+" · "+(length(next)/1000).toFixed(2)+" km · "+Math.abs(dy)+" m "+(dy<0?"below":"above")+" · Wind "+w.speed.toFixed(1)+" m/s · "+(w.y>0?"Rise ":"Sink ")+Math.abs(w.y).toFixed(1)+" m/s";
     }else $("routeDetail").textContent=remaining.length?"Fly by landmarks. Guidance is optional.":"All clouds visited. See your journal or keep flying.";
+    $("nearby").disabled=remaining.length<3-plan.hits;
+    $("nearby").onclick=()=>{
+      for(const id of plan.selected)expedition.toggle(id);
+      const best=remaining.sort((a,b)=>length(a)-length(b)).slice(0,3-plan.hits);
+      for(const zone of best)expedition.toggle(zone.id);
+      if(best.length)destinationChanged(best[0].id);
+      choices();
+    };
     $("trip").textContent=plan.selected.length+"/3 chosen · "+plan.hits+" reached · "+plan.completed.length+" complete"+(plan.completed.length&&remaining.length>=3?" · Choose another three or fly free":"");
     $("plan").replaceChildren(...zones.map(z=>{
       const choice=document.createElement("button"),selected=plan.selected.includes(z.id),visited=plan.visited.includes(z.id);
@@ -97,6 +105,8 @@ export function flightPanel({zones,trail,expedition,destinationChanged,preferenc
     if(page==="settings")$("audioState").textContent=audio==="unavailable"?"Sound unavailable in this browser. All cues remain visible.":"Audio starts on takeoff. The climb tone sounds in rising flight.";
     if(page==="book"){
       const plan=expedition.snapshot();
+      const pilot=read().flight;
+      $("skills").textContent=[["precision","Drop 35 m and finish opening 35–150 m above ground"],["ridge","Glide 4 s at 35–105 m clearance"],["jetClimb","Climb 25 m on one burn"]].map(([id,label])=>(pilot[id]?"✓ ":"○ ")+label).join("\n");
       $("summary").textContent=plan.visited.length===13?"All clouds visited · Flight debrief":"This flight";
       $("records").textContent=plan.visited.length+"/13 clouds · "+plan.corridors.length+"/9 corridors · "+plan.completed.length+" expeditions · "+plan.bonus.toLocaleString()+" bonus points";
       $("ledger").textContent="Peak "+Math.round(book.peakSpeed*3.6)+" km/h · Best climb "+book.bestClimb.toFixed(1)+" m · Low flight "+book.bestRidge.toFixed(1)+" s · Speed reserve "+flight.chainVelocity.toFixed(2)+" / 80 m/s · Guard correction "+flight.protectedRise.toFixed(1)+" m";

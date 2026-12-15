@@ -60,7 +60,16 @@ function station(scene,ground){
   }
   return {base,supports:supports.length,minWireHeight:Math.min(...clearance),limit};
 }
-function stream(scene){
+// Four terrain probes bake the long-range skyline angle along the sun azimuth.
+// Tiles use world coordinates so touching vertices share one light estimate.
+function ridgeHorizon(x,h,z){
+  let rise=0;
+  for(const d of [240,640,1410,2590]){
+    rise=Math.max(rise,(terrainHeight(x-.5*d,z-.8660254*d)-h)/d);
+  }
+  return rise;
+}
+function stream(scene,grain,lighting){
   // A gently descending water plane intersects the valley mesh. Its banks
   // migrate with the channel width, never following uphill ground samples.
   const water=new THREE.BufferGeometry(),v=[],indices=[],tints=[];
@@ -77,17 +86,35 @@ function stream(scene){
   const surface=new THREE.Mesh(water,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
   const glint={value:0};
   surface.material.onBeforeCompile=shader=>{
-    shader.uniforms.flow=glint;
+    shader.uniforms.weatherLight=lighting;shader.uniforms.flow=glint;shader.uniforms.grain={value:grain};
     shader.vertexShader="varying vec3 waterPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n waterPoint=position;");
-    shader.fragmentShader="uniform float flow; varying vec3 waterPoint;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+    shader.fragmentShader="uniform sampler2D grain; uniform vec2 weatherLight; uniform float flow; varying vec3 waterPoint;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
       #include <color_fragment>
       vec2 p=waterPoint.xz;
       float curl=sin(p.x*.058+p.y*.012+flow*.21);
-      float ripples=sin(p.y*.72+p.x*.09+flow*1.2+curl*4.);
-      float crest=sin(p.y*.21+p.x*.12+flow*.36+curl);
-      float dist=length(cameraPosition-waterPoint);
-      diffuseColor.rgb*=vec3(.52,.76,.73)*(1.+.11*curl+.04*ripples);
-      diffuseColor.rgb+=vec3(.29,.38,.4)*smoothstep(1.54,2.,ripples+crest)*(1.-smoothstep(300.,1800.,dist));
+      float current=p.x-775.-124.*sin(p.y*.002+.28)-52.*sin(p.y*.0034);
+      vec2 q=vec2(current,p.y+flow*2.);
+      float eddy=texture2D(grain,q/5150.).r*2.-1.;
+      float ripple=texture2D(grain,(q+eddy*6.)/vec2(2210.,580.)).r*2.-1.;
+      float riffle=ripple*.84+sin(p.y*.37+p.x*.11+flow*1.17+curl*4.+eddy)*.16;
+      float strand=texture2D(grain,(q+curl*4.)/vec2(940.,10840.)).r*2.-1.;
+      float margin=abs(current)+8.*curl+strand*7.+riffle*1.7;
+      float shore=smoothstep(55.,107.+7.*sin(p.y*.0028),margin);
+      vec3 view=normalize(cameraPosition-waterPoint);
+      float fresnel=pow(1.-abs(view.y),3.);
+      float sky=smoothstep(-.77,1.04,.12*sin(current*.036+p.y*.016)+.21*strand+.65*riffle+.53*eddy);
+      // Ripple normals break up the long reflection of a low sun.
+      vec3 up=normalize(vec3(.071*eddy+.049*strand,1.,.105*riffle));
+      vec3 ray=normalize(vec3(-.5,weatherLight.x,-.8660254));
+      vec3 shallows=mix(vec3(.013,.128,.158),vec3(.072,.32,.28),shore);
+      vec3 reflection=mix(vec3(.065,.137,.171),vec3(.41,.65,.81),sky);
+      diffuseColor.rgb=mix(shallows,reflection,.13+.78*fresnel);
+      diffuseColor.rgb*=.9+.08*strand+.05*riffle;
+      float spec=pow(max(0.,dot(view,reflect(-ray,up))),48.)*weatherLight.y;
+      diffuseColor.rgb+=vec3(.84,.68,.44)*spec*smoothstep(-.28,.84,riffle);
+      float gravel=smoothstep(83.,109.,margin+9.*eddy+11.*ripple);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.079,.074)*(.91+.68*ripple+.22*eddy),gravel);
+      diffuseColor.rgb+=vec3(.23,.32,.315)*gravel*smoothstep(.4,.9,ripple+strand);
     `);
   };
   surface.frustumCulled=false;scene.add(surface);
@@ -106,36 +133,83 @@ function stream(scene){
 }
 
 export function createMountains(scene){
-  const chunks=new Map(),clock={value:0},clip=new THREE.Matrix4();
+  const chunks=new Map(),clock={value:0},lighting={value:new THREE.Vector2(.26,1)},clip=new THREE.Matrix4();
   let visible=0,ix=null,iz=null;
-  const land=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
+  // Project grove shadows into one 2 MiB terrain texture, no extra shadow pass.
+  const mask=new Uint8Array(1024*2048);
+  const shadeMap=new THREE.DataTexture(mask,1024,2048,THREE.RedFormat);
+  shadeMap.magFilter=THREE.LinearFilter;
+  shadeMap.minFilter=THREE.LinearMipmapLinearFilter;shadeMap.generateMipmaps=true;
+  const grit=Uint8Array.from({length:65536},(_,i)=>hash(i,662)*255);
+  const grain=new THREE.DataTexture(grit,256,256,THREE.RedFormat);
+  grain.wrapS=grain.wrapT=THREE.RepeatWrapping;
+  grain.generateMipmaps=true;grain.magFilter=THREE.LinearFilter;
+  grain.minFilter=THREE.LinearMipmapLinearFilter;grain.needsUpdate=true;
+  const land=new THREE.MeshLambertMaterial({vertexColors:true});
+  land.addEventListener("dispose",()=>{shadeMap.dispose();grain.dispose()});
   land.onBeforeCompile=shader=>{
-    shader.uniforms.airTime=clock;
-    shader.vertexShader="varying vec3 terrainPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n terrainPoint=position;");
-    shader.fragmentShader="uniform float airTime; varying vec3 terrainPoint;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+    shader.uniforms.grove={value:shadeMap};shader.uniforms.grain={value:grain};
+    shader.uniforms.airTime=clock;shader.uniforms.weatherLight=lighting;
+    shader.vertexShader="attribute float horizonAngle; varying float skyline; varying vec3 terrainPoint,landNormal;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n terrainPoint=position;landNormal=normal;skyline=horizonAngle;");
+    shader.fragmentShader="uniform sampler2D grove,grain; uniform float airTime; uniform vec2 weatherLight; varying float skyline; varying vec3 terrainPoint,landNormal;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
       #include <color_fragment>
       vec2 p=terrainPoint.xz;
       float shade=smoothstep(.08,.7,sin(dot(p,vec2(.0018,.0026))+airTime*.024)*cos(p.y*.0032-airTime*.037));
-      float bands=sin(dot(terrainPoint,vec3(.011,.097,-.016))+.8*sin(p.y*.034));
+      vec2 rock=p+terrainPoint.y*vec2(.48,-.76);
+      float bands=texture2D(grain,rock/8200.).r*2.-1.;
       diffuseColor.rgb*=mix(vec3(1.),vec3(.58,.71,.84),shade)*(1.+.075*bands);
-      float stone=sin(terrainPoint.y*.73+p.x*.055)*sin(p.y*.23+p.x*.067);
-      float strata=sin(dot(terrainPoint,vec3(-.105,.355,.225))+.7*stone);
+      float stone=texture2D(grain,rock/1850.).r*2.-1.;
+      vec2 st=(p+vec2(2048.,6992.))/vec2(4096.,9024.);
+      float trees=texture2D(grove,st).r;
+      float scrub=sin(.019*p.x)*cos(.016*p.y)+.35*cos(.049*p.x+.018*p.y)+bands*.36;
+      float canopy=smoothstep(.22,.88,scrub+.17*stone)*(1.-smoothstep(450.,790.,terrainPoint.y));
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.37,.58,.49),canopy);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.25,.36,.43),trees);
+      float strata=texture2D(grain,rock/450.).r*2.-1.;
       float detail=1.-smoothstep(800.,4100.,length(cameraPosition-terrainPoint));
-      vec3 cliff=normalize(cross(dFdx(terrainPoint),dFdy(terrainPoint)));
-      diffuseColor.rgb*=1.+detail*(.054*stone+.038*strata-(1.-abs(cliff.y))*.28);
+      vec3 cliff=normalize(landNormal);
+      float grit=texture2D(grain,(rock+bands*7.)/163.).r*2.-1.;
+      float ledge=smoothstep(.2,.76,1.-abs(cliff.y)+.16*bands+.12*stone);
+      float bedding=sin(dot(terrainPoint,vec3(.041,.198,-.063))+2.*bands+.81*stone);
+      float alpine=smoothstep(280.,740.,terrainPoint.y+bands*91.);
+      float debris=max(ledge,alpine*.68);
+      diffuseColor.rgb*=1.+detail*(.12*stone+.1*strata+.08*grit-.36*ledge);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.79,.85)*(1.+.18*stone+.14*bedding+.16*strata),debris);
+      float snow=smoothstep(850.,970.,terrainPoint.y+bands*110.+stone*65.-ledge*268.);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.85,.93)*(1.+.16*stone),snow*.91);
+      float grass=texture2D(grain,p/3180.).r;
+      diffuseColor.rgb*=mix(vec3(.68,.79,.73),vec3(1.14,1.04,.91),grass);
+      float riverline=abs(p.x-775.-124.*sin(p.y*.002+.28)-52.*sin(p.y*.0034));
+      float shingle=(1.-smoothstep(119.,168.,riverline+13.*stone+8.*bands))*(1.-smoothstep(-62.,-19.,terrainPoint.y));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.142,.116)*(.82+.45*strata+.31*grit+.24*stone),shingle);
+      // Only the directional component is lost behind a ridge. Cool bounce light
+      // leaves the ground readable beneath a dark cloud or in the lee of a peak.
+      float lee=smoothstep(weatherLight.x-.115,weatherLight.x+.14,skyline+bands*.026)*weatherLight.y;
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.57,.81),lee);
+    `).replace("#include <fog_fragment>",`
+      // Altitude-dependent scattering favours low, shaded gullies.
+      float depth=length(cameraPosition-terrainPoint);
+      float veil=(1.-smoothstep(90.,650.,terrainPoint.y+bands*34.))*smoothstep(260.,3800.,depth);
+      float glow=max(0.,dot(normalize(terrainPoint-cameraPosition),normalize(vec3(-.5,weatherLight.x,-.8660254))));
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(.59,.724,.812),vec3(1.,.866,.667),pow(glow,5.)),veil*.38);
+      float trough=(1.-smoothstep(75.,365.,terrainPoint.y+bands*16.+shade*58.))*smoothstep(620.,3100.,depth);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.88,.87,.80),trough*(.055+.105*glow));
+      #include <fog_fragment>
     
     `);
   };
   function tile(i,j){
     const west=i*span,south=2400+j*depth;
-    const field=ridgeField(20,20,west,south);
-    const g=new THREE.BufferGeometry(),p=field.positions,rgb=[],color=new THREE.Color();
+    const field=i===0?ridgeField(80,40,west,south,true):ridgeField(20,20,west,south);
+    const g=new THREE.BufferGeometry(),p=field.positions,rgb=[],normals=[],horizons=[],color=new THREE.Color();
     let low=Infinity,high=-Infinity;
     for(let n=0;n<p.length;n+=3){
       const x=Math.fround(p[n]),h=p[n+1],z=Math.fround(p[n+2]),noise=hash(x,z);
       // Derive shared vertex tints in world space, including both chunk borders.
-      const slope=Math.hypot(terrainHeight(x+48,z)-terrainHeight(x-48,z),
-        terrainHeight(x,z+48)-terrainHeight(x,z-48))/96;
+      const nx=terrainHeight(x-48,z)-terrainHeight(x+48,z),nz=terrainHeight(x,z-48)-terrainHeight(x,z+48);
+      const slope=Math.hypot(nx,nz)/96,inv=1/Math.sqrt(nx*nx+nz*nz+9216);
+      normals.push(nx*inv,96*inv,nz*inv);
+      horizons.push(ridgeHorizon(x,h,z));
       const alpine=h+110*Math.sin(x*.006+z*.009)+noise*80;
       const patch=.5+.5*Math.sin(x*.005-z*.004)*Math.cos(z*.012);
       color.copy(colors[0]).lerp(colors[1],.28+patch*.68).lerp(colors[2],.32+patch*.34);
@@ -147,9 +221,10 @@ export function createMountains(scene){
     }
     g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));
     g.setAttribute("color",new THREE.Float32BufferAttribute(rgb,3));
+    g.setAttribute("horizonAngle",new THREE.Float32BufferAttribute(horizons,1));
     const index=type=>new THREE.Uint16BufferAttribute(field.tiles.flatMap(t=>Array.from(t[type])),1);
     const near=index("indices"),far=index("farIndices");
-    g.setIndex(near);g.computeVertexNormals();
+    g.setIndex(near);g.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));
     const mesh=new THREE.Mesh(g,land);mesh.frustumCulled=false;scene.add(mesh);
     const entry={field,mesh,near,far,min:[west,low,south-depth],max:[west+span,high,south]};
     chunks.set(key(i,j),entry);
@@ -176,7 +251,25 @@ export function createMountains(scene){
   }
   center(0,180,true);
   const cable=station(scene,surface);
-  const water=stream(scene);
+  const water=stream(scene,grain,lighting);
+  // Scatter low, partly submerged talus fans using the actual contact field.
+  const stones=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
+    new THREE.MeshLambertMaterial({flatShading:true}),384);
+  stones.count=0;
+  const rock=new THREE.Object3D(),slate=new THREE.Color("#4c4747"),chalk=new THREE.Color("#b3a897");
+  for(let i=0;i<64;i++){
+    const center=1470-hash(i,86)*7400,side=i%2?1:-1;
+    for(let j=0;j<6;j++){
+      const k=i*6+j,z=center+hash(k,31)*87;
+      const x=riverX(z)+side*(83+hash(k,29)*48);
+      const scale=2+hash(k,38)*6;
+      rock.position.set(x,Math.max(surface(x,z),riverLevel(z)-scale*.24),z);
+      rock.scale.set(scale*.9,scale*.48,scale*1.26);rock.rotation.set(.15,hash(k,23)*6,.21);
+      rock.updateMatrix();stones.setMatrixAt(k,rock.matrix);
+      stones.setColorAt(k,slate.clone().lerp(chalk,hash(k,41)**2));stones.count++;
+    }
+  }
+  scene.add(stones);
   // Interlocked skirts with a sunlit crown, dark undergrowth and buried roots.
   const needles=[],hue=[];
   for(let tier=0;tier<3;tier++){
@@ -194,20 +287,52 @@ export function createMountains(scene){
   const pine=new THREE.BufferGeometry();
   pine.setAttribute('position',new THREE.Float32BufferAttribute(needles,3));
   pine.setAttribute('color',new THREE.Float32BufferAttribute(hue,3));pine.computeVertexNormals();
-  const trees=new THREE.InstancedMesh(pine,new THREE.MeshLambertMaterial({vertexColors:true}),7000);
+  // At long range a five-sided crown preserves each tree’s height, tint
+  // and footprint. Reuse the same instance buffers as the three-tier mesh.
+  const distantPine=new THREE.BufferGeometry();
+  const conical=needles.slice(0,45);
+  for(let i=7;i<conical.length;i+=9)conical[i]=.58;
+  distantPine.setAttribute('position',new THREE.Float32BufferAttribute(conical,3));
+  distantPine.setAttribute('color',new THREE.Float32BufferAttribute(hue.slice(0,45),3));
+  distantPine.computeVertexNormals();
+  const pineMaterial=new THREE.MeshLambertMaterial({vertexColors:true});
+  const groves=Array.from({length:9},()=>{
+    const trees=new THREE.InstancedMesh(pine,pineMaterial,1600);trees.count=0;scene.add(trees);return trees;
+  });
+  const cedar=new THREE.Color("#16443c"),fir=new THREE.Color("#547d51"),larch=new THREE.Color("#cf9434");
   const trunk=new THREE.Object3D();
   let count=0;
   for(let i=0;i<32000&&count<7000;i++){
     const x=(hash(i,2)-.5)*3850,z=1780-hash(i,4)*8550,h=surface(x,z);
     const grade=Math.abs(surface(x+13,z)-h)/13;
     if(Math.hypot(x+553,z+1350)<42||h>690||h<waterAt(x,z)+4||grade>.68||Math.sin(x*.019)*Math.cos(z*.016)+.35*Math.cos(.049*x+.018*z)<.37)continue;
-    const height=10+hash(i,5)*12;
-    trunk.position.set(x,h+height*.25,z);trunk.scale.set(height*.26,height,height*.26);trunk.updateMatrix();
-    trees.setMatrixAt(count,trunk.matrix);
-    trees.setColorAt(count++,new THREE.Color("#285849").multiplyScalar(.62+hash(i,7)*.84));
+    const height=7+hash(i,5)*17;
+    const breadth=height*(.18+.19*hash(i,17));
+    trunk.rotation.set(.065*(hash(i,13)-.5),hash(i,16)*6.28,.13*(hash(i,6)-.5));
+    trunk.position.set(x,h+height*.25,z);trunk.scale.set(breadth,height,breadth*.91);trunk.updateMatrix();
+    const trees=groves[Math.floor((1780-z)/950)];
+    if(trees.count>=1600)continue;
+    trees.setMatrixAt(trees.count,trunk.matrix);
+    trees.setColorAt(trees.count++,(hash(i,8)>.89?larch:hash(i,91)>.57?fir:cedar).clone().multiplyScalar(.76+hash(i,7)*.99));count++;
+    const u=(x+2048)/4,v=(z+6992)*2048/9024;
+    for(let j=-2;j<8;j++)for(let k=-2;k<9;k++){
+      const along=(k*.8+j*.6)/height,across=(k*.6-j*.8)/height;
+      const weight=1-((along-.14)**2*19+across*across*120);
+      const idx=(Math.floor(v)+j)*1024+Math.floor(u)+k;
+      if(weight>0)mask[idx]=Math.max(mask[idx],weight*245);
+    }
   }
-  trees.count=count;scene.add(trees);
-  function update(camera,state,time,lowEffects){
+  shadeMap.needsUpdate=true;
+  function update(camera,state,time,lowEffects,solarSlope=.26,clear=1){
+    lighting.value.set(solarSlope,clear);
+    stones.visible=!lowEffects;
+    for(let i=0;i<groves.length;i++){
+      const distance=Math.abs(state.z-(1305-i*950)), grove=groves[i];
+      grove.visible=distance<(lowEffects?2300:4500);
+      const transition=lowEffects?1400:2250;
+      if(distance>transition+120)grove.geometry=distantPine;
+      if(distance<transition-120)grove.geometry=pine;
+    }
     center(state.x,state.z);
     for(let i=0;i<2&&pending.length;i++)tile(...pending.shift());
     clock.value=time;water(state.z,time);

@@ -31,6 +31,7 @@
    <div><b id="speedValue">0</b> km/h <span class="unit">ground</span></div>
  </div>
  <div id="actions"><button id="soundButton" aria-label="Mute flight audio" title="Mute flight audio">♪</button><button id="logButton" aria-label="Flight log">Flight log <kbd>P</kbd></button></div>
+ <div id="gear"><button id="cut" aria-keyshortcuts="C">Cut · C</button><button id="jet" data-control="jet" aria-keyshortcuts="J">Jet · J</button></div>
  <aside class="glass" id="score"><strong id="progressValue"></strong> <span id="comboScore"></span><div id="distance"></div></aside>
  <aside id="wind" class="glass"><b id="liftHint"></b><div id="canopyStatus"></div></aside>
  <div id="guide" hidden><span id="direction" aria-hidden="true">↑</span><span id="gateDistance"></span></div>
@@ -57,6 +58,7 @@
       <label for="destination">Compass</label><select id="destination"></select>
       <p id="routeDetail"></p>
       <h3>Cloud expedition</h3>
+      <button id="nearby">Plan nearest three</button>
       <p>Choose three. Visit in any order for 1,500 points. Tap a choice again to remove it before visiting.</p>
       <div id="trip" role="status"></div>
       <div id="plan"></div>
@@ -65,6 +67,7 @@
    </section>
    <section id="book" hidden>
     <h3 id="summary">Your flight</h3><p id="records"></p><p id="ledger"></p>
+    <h3>Flight challenges</h3><p id="skills"></p>
     <div id="stamps"></div><p id="achieved"></p><h3>Landmarks</h3><div id="discoveries"></div>
     <p>Free flight continues after the last cloud. Your log lasts for this flight only. Restart or return to the title to clear it.</p>
    </section>
@@ -72,6 +75,8 @@
     <h3>Read the mountain</h3>
     <p>Turn left for the red cable station and Sun Pass, or right to follow Glass River. Birds circle in rising air. Orange ribbons rise and blue ribbons sink.</p>
     <dl>
+     <dt>C · Cut / Open</dt><dd>Release the wing to freefall. Press again for a fresh canopy. Allow 1.65 seconds for inflation.</dd>
+     <dt>J · Jet</dt><dd>After release, hold to fly for four seconds. Steer and pull to climb or pitch to accelerate. Glide to recharge. After depletion, release and wait for 20%.</dd>
      <dt>A / D · ← / →</dt><dd>Pull one brake to turn. Release to level out.</dd>
      <dt>W · Pull</dt><dd>Pull back to catch rising air. In still air you glide down.</dd>
      <dt>S · Pitch</dt><dd>Pitch forward for a faster descent.</dd>

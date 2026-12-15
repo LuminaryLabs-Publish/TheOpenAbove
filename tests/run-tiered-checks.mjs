@@ -6,6 +6,7 @@ const suites = [
   "tests/parasail-flight.mjs",
   "tests/ridge-flight.mjs",
   "tests/m02-flight.mjs",
+  "tests/cutaway.mjs",
   "tests/alpine.mjs",
   "tests/cloud-combo.mjs",
   "tests/dive-slingshot.mjs",

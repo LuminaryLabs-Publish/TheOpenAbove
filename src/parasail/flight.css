@@ -242,3 +242,18 @@ h1,h2,h3,.kicker,.signature,#startButton{font-family:Jost,system-ui,sans-serif}
  #guide{max-width:44%}
  #guide #direction{font-size:1.35em}
 }
+#gear{top:calc(var(--top) + 52px);right:var(--right);display:flex;gap:4px;font-size:12px}
+#instruments #gear button{padding:4px 7px}
+#instruments #gear #jet{background:linear-gradient(to right,#5eeae4 var(--fuel),#21485b var(--fuel)) bottom/100% 4px no-repeat,#103549dd}
+#gear #cut{color:#ffd098}
+#gear button:disabled{opacity:.73}
+#skills{white-space:pre-line}
+#nearby{color:var(--ice);width:100%}
+@media(max-width:760px){
+ #gear{font-size:11px}
+ #instruments #gear button{padding:2px 4px}
+ .planner{display:flex;flex-direction:column}
+ .planner h3{margin:12px 0 4px}
+ #map{height:min(195px,26vh)}
+ #plan{grid-template-columns:1fr 1fr}
+}
