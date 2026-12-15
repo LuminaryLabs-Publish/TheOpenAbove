@@ -1,6 +1,15 @@
 # Implementation Status
 
-## Current flight build · 2026-12-13
+## Alpine expeditions · 2026-12-15
+
+The active web flight uses NexusEngine commit `0c393ff8d936af59ee330355c860f218b459503b` for release 0.0.5. The package and runtime both identify themselves as 0.0.5. The near terrain uses the engine heightfield and tile and wind culling uses the engine frustum.
+
+- Press **P** or **Flight log**. Select any three unvisited clouds to earn 1,500 extra points when you visit all three in any order. Click an unvisited choice again to remove it. Navigation stays independent. All 13 clouds continue to award combo points and momentum. The log records nine optional corridor discoveries. **R** clears all flight progress.
+- Gold wind streaks show rising air above 1.7 m/s. Moving thermal cores have a descending ring. Holding **W** reduces sink, **A/D** draw the brake lines, **Shift** flares both sides, and **Space** collapses the wing. A deflated canopy loses pressure and steering authority. Reopening takes time.
+- Rebuild the forty-cell canopy and seated pilot from the repository root with `blender -b -t 2 -P tools/author-alpine.py -- /tmp/alpine.blend` in Blender 4.3.2. This writes the editable scene and regenerates `src/parasail/alpine.json`. The Three.js adapter updates the fabric, pilot and all 16 lines in one simulation pose.
+- Run `npm run build` after installing dependencies. The active fixtures include `tests/alpine.mjs`. The older timing measurements below do not cover this version.
+
+## Previous flight build · 2026-12-13
 
 The active browser game pins NexusEngine development branch `0.0.5` at `ad22fb4986b65656cdd8015c92677c3f66905d8c`. The package still reports 0.0.4. Build diagnostics and smoke tests compare the dependency and lock against the release identity. Older entries below describe prior builds.
 

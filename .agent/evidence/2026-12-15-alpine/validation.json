@@ -1,0 +1,242 @@
+{
+  "base": "de60eb8fb34208e94ea1c5d7f4041303e89f4eee",
+  "engine": "0c393ff8d936af59ee330355c860f218b459503b",
+  "package": "0.0.5",
+  "sha256": {
+    "src/parasail/alpine.json": "8cd34d4cd9e668535d136e1036374b87707c7a3ee6e14be5c5f602017c3d25d9",
+    "src/parasail/expedition.js": "95f0af86024a50428769eb55816855a58ef74a2ed067775a971b35a29ce529c2",
+    "src/parasail/wing.js": "6f66172ab34fa3b17cf34fe4ac093313823ab91f9c49c8d492bc755643d5053e",
+    "tests/alpine.mjs": "dcda181fa6e22075c7886943297fbffd054df59a67cea5d5c2fa9a9d277d2748",
+    "tools/author-alpine.py": "014d3d644dc7770b3eec05b8a2a7923490f8d00bf5e389a4a230face2a708b5d",
+    "docs/IMPLEMENTATION_STATUS.md": "25d374fd7e08f2ce338b63c75090594c062ea37da224e526116496964ffd7dce",
+    "index.html": "8e0171fa131be9dd12e53dc3db3b909ffd1345c0482bd5e49aa66167ae7c8e21",
+    "package-lock.json": "d62dd36dcac232c7fba1eb6774a44c21b870ff270d33d918232cce047624690d",
+    "package.json": "df6bf8b4cb310a33442fb6345187e6bbab8ec80a38ce32061dc5cc45401c8e5b",
+    "public/nexusengine-build-diagnostics.json": "c953e02f96490c6591f67ec3ca33245001d1a05a92098048e7571d7a84708ee4",
+    "src/parasail/parasail-app.js": "5de1cd62149247c65db53bc45cd80e68b337169a86acafcf08ba0da33d84cf53",
+    "src/parasail/parasail-flight-sim.js": "3b042c1bde13987b331bb922e122a9bbd0f1a19521469e31a8e6fab83043d71e",
+    "src/release-identity.js": "6a7bab03f2bf242cd5175729a99dabca49896dc87440689785cb1c361d9f01f5",
+    "src/visual/cloud-combo/cloud-combo-cloud-kit.js": "268b024823b0f4f783d5daabdd7e76f120e264f7bba4367ba31f950014b2445e",
+    "tests/run-tiered-checks.mjs": "8d5d4b07f49360a5994513cc4ccd0294136a97e1fe11f6e72878e6f4d8d1331c",
+    "vite.config.js": "0930a40017f1551ac3b1eb5d38fc09b680d2b778afc710828a6889433e2a9e1b"
+  },
+  "blender": {
+    "version": "4.3.2",
+    "scene": "Wave1/sky/alpine.blend",
+    "sha256": "dd060aad890a37eee05d22e0c03c8dfc05884f95d136c6cc672e8bda8f3cf521"
+  },
+  "checks": "npm run build (22 suites, local Engine symlink), Chromium SwiftShader from local Vite dist, Playwright verify.py and bonus.py",
+  "limits": "Software desktop WebGL, resized portrait viewport. No production deployment, hardware or XR claim. final and expedition frames from 6ad6b7a pre-release. release frames rebuilt against 0.0.5. Tablet capture after banner CSS adjustment.",
+  "frames": {
+    "beforeFlight": {
+      "png": "927899d5497a7ecb2b84a991ea501891a20639279a6d59f9497732652dd19160",
+      "state": "f14a00d50c97b22b750aff219007869245e78f9ea44192a3ae455fd598167f45",
+      "render": {
+        "calls": 19,
+        "triangles": 55532,
+        "visibleTiles": 281,
+        "totalTiles": 352,
+        "streaks": 139
+      },
+      "combo": 1,
+      "points": 0,
+      "bonus": 0
+    },
+    "finalMenu": {
+      "png": "c04cf68ceb5078ec7b07e6be85076bc6461a6021cec4293b317f3c9a426700a6",
+      "state": "ace1e3db5f3e7e4215a3676bc5905a2ecfb1933903fabcc5ee11810a478fec29",
+      "render": {
+        "calls": 16,
+        "triangles": 122416,
+        "visibleTiles": 258,
+        "totalTiles": 352,
+        "streaks": 118
+      },
+      "combo": 0,
+      "points": 0,
+      "bonus": 0
+    },
+    "finalFlight": {
+      "png": "31550d98d08b7a9307c4551a323316a4404af69b99e3d5ce37c47369dd433e2d",
+      "state": "ad58f51b2458d7b12084deb6f3ca17ca621e7688fc88611ba849641d869d2e09",
+      "render": {
+        "calls": 16,
+        "triangles": 123504,
+        "visibleTiles": 279,
+        "totalTiles": 352,
+        "streaks": 126
+      },
+      "combo": 1,
+      "points": 535,
+      "bonus": 0
+    },
+    "finalTurn": {
+      "png": "5b59db73759dc9ec638e2e68fc9a9d213a6a26407c34c4e6b6f1733da912bea9",
+      "state": "7c993a2737d752efbaa69c782b47b1eb6aa51b7993153ce39206c31e236521d9",
+      "render": {
+        "calls": 13,
+        "triangles": 111136,
+        "visibleTiles": 52,
+        "totalTiles": 352,
+        "streaks": 90
+      },
+      "combo": 1,
+      "points": 535,
+      "bonus": 0
+    },
+    "finalDive": {
+      "png": "db836ffce73f5f446323017e9346b2ea86d0fb9c5ccb0832e354df2f723cc2d3",
+      "state": "d3845c3f69712221d9bffca3409a589faa25de7a09687205c4f66aa1404a4055",
+      "render": {
+        "calls": 13,
+        "triangles": 110916,
+        "visibleTiles": 51,
+        "totalTiles": 352,
+        "streaks": 88
+      },
+      "combo": 1,
+      "points": 535,
+      "bonus": 0
+    },
+    "finalLog": {
+      "png": "7d6297bcbb51cd811f36c51df1cc8967bda7e20bcf40e743ba21e1ba6827b460",
+      "state": "dce372d23878096823ade243f03173664639cc1fb4635033e195d4fd597f4055",
+      "render": {
+        "calls": 13,
+        "triangles": 110886,
+        "visibleTiles": 51,
+        "totalTiles": 352,
+        "streaks": 85
+      },
+      "combo": 1,
+      "points": 535,
+      "bonus": 0
+    },
+    "finalPortrait": {
+      "png": "7710f46720e65f21d9bf3ce89b5da9125d3906735c80bf3abdfdf3e9eedf94a6",
+      "state": "0ad02021357f798457608ef8825ced3152ebfdc728b3046e2a4c18620d25e2d2",
+      "render": {
+        "calls": 16,
+        "triangles": 115272,
+        "visibleTiles": 158,
+        "totalTiles": 352,
+        "streaks": 66
+      },
+      "combo": 1,
+      "points": 535,
+      "bonus": 0
+    },
+    "expeditionAward": {
+      "png": "b8000ee578a5fd2c110f607d3edb0d033b7b717a8861504f32dd525624ad9c67",
+      "state": "f4375f965d0acc4c0ba9aa732b73197c8c0ff8095ecfcfd2d03f337dcb88eb27",
+      "render": {
+        "calls": 16,
+        "triangles": 120016,
+        "visibleTiles": 232,
+        "totalTiles": 352,
+        "streaks": 94
+      },
+      "combo": 3,
+      "points": 5790,
+      "bonus": 1500
+    },
+    "expeditionLog": {
+      "png": "9d5aab60c300568817b2c8afc6e1840d34ada64fbffd46dcbb0f17ef4b8de152",
+      "state": "5a80995c338a535c95dcdcf2df4c02b70cfe60b384ccb039c82cb1c7031556b5",
+      "render": {
+        "calls": 16,
+        "triangles": 120016,
+        "visibleTiles": 232,
+        "totalTiles": 352,
+        "streaks": 94
+      },
+      "combo": 3,
+      "points": 5790,
+      "bonus": 1500
+    },
+    "expeditionRestart": {
+      "png": "945cee99aa9d5a4d850e02e611a808d679853b7192d9655c52b44fb97cfc4751",
+      "state": "962a59f2df48583e62c08a54d499844ec02a74865bc140504e3ed68e2d05754b",
+      "render": {
+        "calls": 16,
+        "triangles": 120514,
+        "visibleTiles": 243,
+        "totalTiles": 352,
+        "streaks": 91
+      },
+      "combo": 0,
+      "points": 0,
+      "bonus": 0
+    },
+    "releaseFlight": {
+      "png": "20735ec0840cf7c1fcef2abd9e3d25bf38ba3646d6404224594ee9a4fb76bf69",
+      "state": "4f8e3160d80a620f30eef44210b5ca78080f454b0d695bd4e7f79795569e6c62",
+      "render": {
+        "calls": 16,
+        "triangles": 123504,
+        "visibleTiles": 279,
+        "totalTiles": 352,
+        "streaks": 126
+      },
+      "combo": 1,
+      "points": 535,
+      "bonus": 0
+    },
+    "releaseTurn": {
+      "png": "53522f66a9c4fa033d93205abff1ab599102048d4c0e02535f54146bd24b79ed",
+      "state": "96d4fb291941419b2855649fbce42d190eb07a31dd004bbd834ccc0efb11e500",
+      "render": {
+        "calls": 13,
+        "triangles": 111806,
+        "visibleTiles": 59,
+        "totalTiles": 352,
+        "streaks": 93
+      },
+      "combo": 1,
+      "points": 535,
+      "bonus": 0
+    },
+    "releaseDive": {
+      "png": "cea6d862e3af7fc3da0093878b15604e6aef2c3313efa92bfceacc59ca08a407",
+      "state": "8f2ac4083b8c5d7328d06fc02269b334d10d5d9d7eb978859c718c8d4bffed5c",
+      "render": {
+        "calls": 13,
+        "triangles": 111776,
+        "visibleTiles": 59,
+        "totalTiles": 352,
+        "streaks": 90
+      },
+      "combo": 1,
+      "points": 535,
+      "bonus": 0
+    },
+    "releaseLog": {
+      "png": "a3c719fe20ca84e89757ed54ab99405b6e483508dc799fe435c8c518af9533c1",
+      "state": "2fafe335667f9d709cc3043cc257d658e756b3841c1ea61d6d62a7c526d9dece",
+      "render": {
+        "calls": 13,
+        "triangles": 111746,
+        "visibleTiles": 59,
+        "totalTiles": 352,
+        "streaks": 87
+      },
+      "combo": 1,
+      "points": 535,
+      "bonus": 0
+    },
+    "releaseTabletToast": {
+      "png": "f88cc2ae1e2de59ab1d5cf9462eb7b5d1b4fe92aa10506675f8357f78faffe60",
+      "state": "e09af188d8c11c568d3eabf8659f2e6b9c00639e8d1e230fa1386a93eb8b2b07",
+      "render": {
+        "calls": 16,
+        "triangles": 120324,
+        "visibleTiles": 242,
+        "totalTiles": 352,
+        "streaks": 92
+      },
+      "combo": 0,
+      "points": 0,
+      "bonus": 0
+    }
+  }
+}

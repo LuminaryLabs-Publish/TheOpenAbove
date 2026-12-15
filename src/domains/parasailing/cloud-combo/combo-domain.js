@@ -9,6 +9,9 @@ export function createCloudComboDomain({heightAt,zoneCount=13}={}){
   function update(flight){
     if(!flight||!Number.isFinite(flight.x)||!Number.isFinite(flight.y)||!Number.isFinite(flight.z))
       return null;
+    // A slingshot uses the same reserve and the same limit as a cloud.
+    const carried=Math.min(80,Math.max(state.momentum,Number(flight.chainVelocity)||0));
+    if(carried>state.momentum)state=Object.freeze({...state,momentum:carried});
     let event=null;
     const from=previous||flight;
     for(const zone of zones){

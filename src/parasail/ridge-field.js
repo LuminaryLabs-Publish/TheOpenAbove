@@ -50,8 +50,11 @@ export function ridgeField(nx=160,nz=220,west=-8900,south=2400){
 
 export function flightClearance(flight,ground){
   let clearance=Infinity,seconds=0;
-  for(let k=0;k<=12;k++){
-    const t=k*.25;
+  const speed=Math.hypot(flight.vx,flight.vz);
+  const window=Math.max(3,Math.min(6,speed/18));
+  const count=Math.ceil(Math.max(window*4,window*speed/10));
+  for(let k=0;k<=count;k++){
+    const t=window*k/count;
     const gap=flight.y+t*flight.vy-ground(flight.x+t*flight.vx,flight.z+t*flight.vz);
     if(gap<clearance){clearance=gap;seconds=t;}
   }

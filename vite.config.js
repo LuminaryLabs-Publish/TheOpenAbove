@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "/TheOpenAbove/",
+  base: process.env.OPEN_ABOVE_STATIC==="1"?"./":"/TheOpenAbove/",
+  resolve: {preserveSymlinks:true},
   build: {
     // The public query barrels re-export declarative Kit manifests. Only the
     // two imported operations are needed on the flight screen.

@@ -3,140 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#081c29">
-<meta name="description" content="The Open Above: a parasailing adventure through dramatic mountain air and visible wind currents.">
-<title>The Open Above — Ride the Wind</title>
+<meta name="theme-color" content="#0c2538">
+<title>The Open Above · Alpine flight</title>
 <link rel="icon" href="data:,">
-<style>
-:root{--cream:#f5f0df;--ice:#b8f8f2;--gold:#f6b770;--dark:#071c28;--glass:rgba(6,26,38,.68)}
-*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--cream);background:#071c28}
-[hidden]{display:none!important}
-#game{width:100%;height:100%;display:block;touch-action:none;outline:none}
-.vignette{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(4,15,28,.52),transparent 31%,transparent 69%,rgba(3,20,29,.4)),radial-gradient(ellipse at center,transparent 40%,rgba(5,18,26,.22));z-index:1}
-.top-bar{position:fixed;z-index:4;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px clamp(18px,3.2vw,52px);pointer-events:none}
-.brand{font-size:11px;font-weight:800;letter-spacing:.25em;line-height:1.6;text-shadow:0 1px 12px #061b29b3}
-.brand em{font-style:normal;color:var(--ice)}
-.tag{font-size:10px;color:rgba(244,245,235,.7);font-weight:700;letter-spacing:.24em}
-.hud{position:fixed;z-index:3;left:clamp(16px,3vw,50px);right:clamp(16px,3vw,50px);bottom:clamp(16px,4vh,48px);display:flex;align-items:flex-end;justify-content:space-between;gap:24px;pointer-events:none}
-.hud-left,.hud-right{display:flex;flex-direction:column;gap:12px}
-.hud-right{text-align:right;align-items:flex-end}
-.metric-group{display:flex;gap:25px;align-items:flex-end}
-.metric-label{font-size:10px;font-weight:800;letter-spacing:.23em;color:rgba(239,246,235,.72);margin-bottom:5px}
-.metric-number{font-size:clamp(26px,3.6vw,53px);font-weight:300;line-height:1;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
-.metric-unit{font-size:10px;font-weight:700;letter-spacing:.14em;margin-left:5px;color:var(--ice)}
-.metric-compact{font-size:clamp(19px,2.3vw,30px);font-variant-numeric:tabular-nums;font-weight:500}
-.rule{height:1px;background:linear-gradient(90deg,rgba(198,241,232,.6),transparent);width:240px;max-width:30vw}
-.boost{width:clamp(150px,20vw,258px);height:5px;background:rgba(228,251,248,.23);overflow:hidden;margin-top:9px}
-#boostFill{height:100%;width:100%;background:linear-gradient(90deg,#6ed8dc,#f8d49b);box-shadow:0 0 12px #82eafa}
-.race-progress{position:fixed;z-index:3;left:50%;top:25px;transform:translateX(-50%);text-align:center;pointer-events:none}
-.race-progress strong{font-weight:600;font-size:23px;letter-spacing:.14em}
-.race-progress small{display:block;font-size:10px;letter-spacing:.26em;color:#e0f5eec4;margin-bottom:6px}
-.direction-wrap{position:fixed;top:19%;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:7px}
-#direction{display:block;width:44px;height:44px;transition:transform .15s ease}
-#gateDistance{font-size:11px;letter-spacing:.2em;font-weight:800;text-shadow:0 1px 14px #03141e}
-#comboScore{font-size:10px;letter-spacing:.13em;color:#f6d49a;margin-top:6px;font-weight:700;text-shadow:0 1px 8px #03141e}
-.controls-help{font-size:10px;letter-spacing:.10em;color:rgba(238,249,242,.7)}
-#toast{position:fixed;z-index:4;top:31%;left:50%;transform:translate(-50%,-7px);opacity:0;max-width:80vw;text-align:center;font-size:12px;font-weight:800;letter-spacing:.23em;color:var(--ice);text-shadow:0 2px 20px #08202f;transition:opacity .35s ease,transform .35s}
-#toast.show{opacity:1;transform:translate(-50%,0)}
-.menu{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:30px 20px;background:linear-gradient(90deg,rgba(6,25,39,.83),rgba(6,25,39,.36) 70%);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-.menu-inner{width:min(1100px,100%);padding:0 4vw}
-.eyebrow{font-size:12px;font-weight:800;letter-spacing:.32em;color:var(--gold);margin-bottom:24px}
-h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(66px,10vw,150px);font-weight:400;letter-spacing:-.075em;line-height:.85;margin:0}
-h1 span{display:block;color:#cde8eb;font-size:.57em;font-style:italic;margin-left:.08em;margin-top:.18em}
-.menu-subtitle{font-size:clamp(18px,2vw,27px);letter-spacing:-.025em;color:#e5ede7;max-width:520px;margin:34px 0 24px}
-.menu-copy{max-width:520px;font-size:14px;line-height:1.85;color:#e1e8e0a9}
-.primary-button{margin-top:33px;border:1px solid #f7dcb3;background:var(--cream);color:#092331;padding:18px 32px;font-weight:800;font-size:12px;letter-spacing:.22em;cursor:pointer;transition:transform .2s,background .2s}
-.primary-button:hover,.primary-button:focus-visible{background:#baf0ec;transform:translateY(-2px)}
-.menu-foot{margin-top:26px;color:#d8eeebaa;font-size:11px;letter-spacing:.11em}
-.result-note{margin-top:20px;font-size:16px;color:var(--ice)}
-.result-note span{margin-right:20px}
-.boot{position:fixed;z-index:20;inset:0;display:grid;place-items:center;background:#0b2733;color:var(--cream);text-align:center;padding:30px}
-.boot-title{font-family:Georgia,serif;font-size:clamp(36px,7vw,64px);letter-spacing:-.06em}
-#bootMessage{font-size:13px;line-height:1.7;color:#ddf1eb;max-width:600px}
-.boot button{padding:12px 24px;background:var(--cream);border:0;color:#072534;font-weight:800;cursor:pointer}
-.mobile-controls{display:none;position:fixed;z-index:6;left:12px;right:12px;bottom:130px;justify-content:space-between;pointer-events:none}
-.control-group{display:flex;gap:6px}
-.control-group button{pointer-events:auto;touch-action:none;width:min(13.5vw,54px);height:48px;border:1px solid #d6f5ee70;color:#fff;background:#09273890;border-radius:10px;font-size:18px;font-weight:800}
-.control-group button.active{background:#71dce099}
-@media(max-width:760px){.top-bar{padding:18px 18px}.tag{display:none}.race-progress{top:62px}.race-progress strong{font-size:19px}.direction-wrap{top:18%}.hud{bottom:16px}.metric-group{gap:16px}.metric-number{font-size:33px}.metric-compact{font-size:20px}.metric-label{font-size:8px}.controls-help{display:none}.mobile-controls{display:flex}.rule{width:150px}.menu{backdrop-filter:blur(4px)}.menu-inner{padding:0 8px}.menu-copy{font-size:13px}.eyebrow{font-size:10px}}
-@media(max-height:620px){.mobile-controls{bottom:100px}.direction-wrap{top:17%}.hud{bottom:10px}.metric-number{font-size:27px}.menu-copy{display:none}.menu-subtitle{margin:18px 0}.primary-button{margin-top:12px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
-#logButton{position:fixed;top:62px;right:4vw;z-index:5;cursor:pointer;border:1px solid #ffffff52;background:#0a2b33a6;color:var(--cream);border-radius:24px;padding:8px 14px;font-size:11px;letter-spacing:.12em}
-#vario{color:var(--ice);font-size:15px;font-weight:700;letter-spacing:.08em}
-#vario.risk,#achieved{color:var(--gold)}
-#log{position:fixed;z-index:12;inset:0;margin:auto;width:min(460px,94vw);height:fit-content;max-height:94vh;overflow:auto;background:#0b252eef;padding:28px;border:1px solid #fff4;border-radius:15px;line-height:1.6;font-size:14px}
-#destination{display:block;margin:5px 0 14px;padding:10px;width:100%;border:1px solid #7ba69c;background:#133943;color:#f4ecd7;font:inherit;border-radius:6px}
-#log h2{margin:0 0 8px;font-size:28px}
-#log .primary-button{margin-top:10px}
-#log ul{padding-left:18px;color:#bee0db}
-@media(max-width:760px){#logButton{top:14px;font-size:10px;padding:6px 9px}.brand{max-width:50%}.direction-wrap{top:19%}#toast{top:32%;width:80vw;font-size:10px}#vario{font-size:11px}}
-@media(max-width:760px){
-  .hud,.hud-left,.hud-right{gap:6px}
-  .mobile-controls{bottom:145px}
-  .control-group{gap:min(1vw,6px)}
-  .metric-label{letter-spacing:.11em}
-  .metric-group{gap:9px}
-  .metric-number{font-size:26px}
-  .boost{width:min(43vw,175px)}
-  #log{padding:20px}
-}
-@media(max-width:760px) and (max-height:570px){
-  .brand,.race-progress small{display:none}
-  .race-progress{top:10px;left:16px;transform:none;text-align:left}
-  .direction-wrap{top:5%}
-  #direction{width:30px;height:30px}
-  #toast{top:24%}
-  .mobile-controls{bottom:122px}
-}
-</style>
+<link rel="stylesheet" href="./src/parasail/flight.css">
 </head>
-<body>
-<canvas id="game" aria-label="The Open Above parasailing mountain flight"></canvas>
-<div class="vignette" aria-hidden="true"></div>
-<header class="top-bar"><div class="brand">LUMINARY LABS <em>/</em> THE OPEN ABOVE</div><div class="tag">RIDGE AIR · WIND NAVIGATION · 01</div></header>
-<div class="race-progress"><small>CLOUD COMBO</small><strong id="progressValue">X0</strong><div id="comboScore">0 PTS · 0 KM/H EARNED</div></div>
-<div class="direction-wrap" aria-hidden="true">
-<svg id="direction" viewBox="0 0 48 48" fill="none"><path d="M24 4 39 42 24 32 9 42 24 4Z" fill="#caf8f1" stroke="#2f6e77" stroke-width="2"/></svg>
-<div id="gateDistance">FIND THE FIRST CLOUD</div>
+<body data-mode="menu">
+<canvas id="game" tabindex="-1" aria-label="Alpine parasailing. Open the flight log with P for navigation, controls and settings."></canvas>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<symbol id="crest" viewBox="0 0 72 48"><path d="M3 38 25 12l8 8L47 4l22 34M16 38l9-12 9 12 14-20 12 20M4 43h64" stroke="currentColor" stroke-width="2.5" fill="none"/><circle cx="20" cy="8" r="5" fill="#ff914c"/></symbol>
+</defs></svg>
+<main id="menu" hidden>
+<div class="hero">
+<div class="kicker"><svg aria-hidden="true"><use href="#crest"/></svg>ALPINE JOURNAL <b>/</b> 01</div>
+<h1>The Open<br><span>Above</span></h1>
+<p>Follow the river or turn for the pass.<br>Let rising air carry you.</p>
+<button class="primary" id="startButton" aria-label="BEGIN FLIGHT">Begin flight <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><path d="M4 20 20 4M5 4h15v15" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<div class="links"><button id="learn">How to fly</button><button id="tune">Settings</button></div>
 </div>
-<div class="hud" aria-label="Flight instruments">
-<div class="hud-left">
-<div class="metric-group"><div><div class="metric-label">GLIDE SPEED</div><div><span class="metric-number" id="speedValue">94</span><span class="metric-unit">KM/H</span></div></div><div><div class="metric-label">ALTITUDE</div><div><span class="metric-compact" id="altValue">230</span><span class="metric-unit">M</span></div></div></div>
-<div class="rule"></div><div class="metric-label"><span id="liftHint">WIND LIFT</span><div class="boost"><div id="boostFill"></div></div></div>
-<div class="metric-label" id="canopyStatus">CANOPY FULLY OPEN</div>
-<div class="controls-help">W PULL BACK IN LIFT &nbsp; HOLD SPACE TO DIVE · RELEASE + W TO SLINGSHOT &nbsp; A/D STEER &nbsp; SHIFT FLARE &nbsp; P PAUSE &nbsp; R RESTART</div>
-</div>
-<div class="hud-right"><div class="metric-label">TIME ALOFT</div><div class="metric-number" id="timeValue">00:00</div><div id="vario"></div><div id="distance" class="metric-label"></div></div>
-</div>
-<div class="mobile-controls" aria-label="Touch flight controls">
-<div class="control-group"><button data-control="left" aria-label="Turn left">◀︎</button><button data-control="right" aria-label="Turn right">▶︎</button></div>
-<div class="control-group"><button data-control="up" aria-label="Climb">▲</button><button data-control="down" aria-label="Descend">▼</button><button data-control="brake" aria-label="Brake">−</button><button data-control="boost" aria-label="Collapse canopy">+</button></div>
-</div>
-<button hidden id="logButton" type="button">FLIGHT LOG · P</button>
-<section id="log" hidden aria-label="Paused flight log">
-<div class="eyebrow">PAUSED · OPTIONAL CHALLENGES</div>
-<h2>Flight log</h2>
-<div id="logData"></div><div id="records"></div>
-<label for="destination">Navigation · choose a cloud or follow the nearest</label>
-<select id="destination"></select>
-<p id="achieved"></p>
-<ul><li>Cloud chain · skim three different clouds</li><li>Thermal climb · gain 10 m in one updraft</li><li>Slingshot · dive, release, then pull back in lift</li><li>Ridge glide · stay above 20 m and within 100 m of terrain for five seconds</li><li>Cross country · fly five kilometres</li></ul>
-<button id="resume" class="primary-button" type="button">RESUME FLIGHT</button>
+<div class="signature">LUMINARY LABS</div>
+</main>
+<section id="instruments" aria-label="Flight instruments" hidden>
+ <div id="air" class="glass">
+   <span id="vario">0 m/s</span>
+   <span class="meter"><i id="boostFill"></i></span>
+   <strong id="altValue">0</strong> m <span class="unit">above ground</span>
+   <div><b id="speedValue">0</b> km/h <span class="unit">ground</span></div>
+ </div>
+ <div id="actions"><button id="soundButton" aria-label="Mute flight audio" title="Mute flight audio">♪</button><button id="logButton" aria-label="Flight log">Flight log <kbd>P</kbd></button></div>
+ <aside class="glass" id="score"><strong id="progressValue"></strong> <span id="comboScore"></span><div id="distance"></div></aside>
+ <aside id="wind" class="glass"><b id="liftHint"></b><div id="canopyStatus"></div></aside>
+ <div id="guide" hidden><span id="direction" aria-hidden="true">↑</span><span id="gateDistance"></span></div>
+ <div id="toast" hidden role="status" aria-live="polite"></div>
+ <time id="timeValue" hidden></time>
+ <div class="mobile-controls" aria-label="Flight controls">
+  <div><button data-control="left" aria-label="Turn left">←</button><button data-control="right" aria-label="Turn right">→</button></div>
+  <div><button data-control="up">Pull</button><button data-control="down">Pitch</button><button data-control="brake">Flare</button><button data-control="boost">Dive</button></div>
+ </div>
 </section>
-<div id="toast" role="status" aria-live="polite"></div>
-<section class="menu" id="menu" aria-label="Flight menu" hidden>
-<div class="menu-inner">
-<div class="eyebrow">01 / THE RIDGE AIR ROUTE</div>
-<h1 id="menuTitle">THE OPEN <span>ABOVE</span></h1>
-<p class="menu-subtitle" id="menuSubtitle">Read the wind. Find your line.</p>
-<p class="menu-copy">You are the pilot beneath the canopy. Skim cloud pockets, dive through gaps, pull back into ridge lift, and chain each burst of speed into the next. Earned velocity carries forward.</p>
-<button id="startButton" class="primary-button" type="button">BEGIN FLIGHT</button>
-<div class="menu-foot">A/D PULL BRAKE LINES &nbsp; · &nbsp; W PITCH BACK IN LIFT &nbsp; · &nbsp; HOLD SPACE TO COLLAPSE &nbsp; · &nbsp; SHIFT TO FLARE</div>
-<div id="result" class="result-note" hidden>RACE TIME <strong id="resultTime">00:00</strong> &nbsp; BEST <strong id="resultBest">00:00</strong></div>
-</div>
-</section>
-<button id="retryButton" hidden>Retry</button>
-<section id="boot" class="boot" role="status" aria-live="polite"><div><div class="eyebrow">LUMINARY LABS PRESENTS</div><div class="boot-title">The Open Above</div><p id="bootMessage">Preparing the sky circuit…</p><button id="bootRetry" hidden type="button">RETRY STARTUP</button></div></section>
+<dialog id="log" aria-labelledby="panelTitle">
+ <div class="shell">
+  <header><h2 id="panelTitle">Flight log</h2><div id="logData"></div></header>
+  <nav aria-label="Flight panels">
+   <button data-page="route">Map</button><button data-page="book">Journal</button><button data-page="help">Controls</button><button data-page="settings">Settings</button>
+  </nav>
+  <div id="scroll" tabindex="0">
+   <section id="route">
+    <div class="columns">
+     <figure><canvas id="map" width="620" height="720" aria-label="Elevation contours with numbered cloud locations and a white track of your flight"></canvas>
+      <figcaption>White trail · Orange destination · North ↑</figcaption>
+     </figure>
+     <div class="planner">
+      <label for="destination">Compass</label><select id="destination"></select>
+      <p id="routeDetail"></p>
+      <h3>Cloud expedition</h3>
+      <p>Choose three. Visit in any order for 1,500 points. Tap a choice again to remove it before visiting.</p>
+      <div id="trip" role="status"></div>
+      <div id="plan"></div>
+     </div>
+    </div>
+   </section>
+   <section id="book" hidden>
+    <h3 id="summary">Your flight</h3><p id="records"></p><p id="ledger"></p>
+    <div id="stamps"></div><p id="achieved"></p><h3>Landmarks</h3><div id="discoveries"></div>
+    <p>Free flight continues after the last cloud. Your log lasts for this flight only. Restart or return to the title to clear it.</p>
+   </section>
+   <section id="help" hidden>
+    <h3>Read the mountain</h3>
+    <p>Turn left for the red cable station and Sun Pass, or right to follow Glass River. Birds circle in rising air. Orange ribbons rise and blue ribbons sink.</p>
+    <dl>
+     <dt>A / D · ← / →</dt><dd>Pull one brake to turn. Release to level out.</dd>
+     <dt>W · Pull</dt><dd>Pull back to catch rising air. In still air you glide down.</dd>
+     <dt>S · Pitch</dt><dd>Pitch forward for a faster descent.</dd>
+     <dt>Shift · Flare</dt><dd>Brake with both hands to slow down. Your earned reserve remains.</dd>
+     <dt>Space · Dive</dt><dd>Hold to fold the wing and descend. After a deep dive, release and pull in a rising current to recover speed and lift.</dd>
+     <dt>P · Flight log</dt><dd>Pause, choose a compass target, plan clouds or change settings.</dd>
+     <dt>R · Restart</dt><dd>Start a fresh flight. Escape resumes or returns to the title screen.</dd>
+    </dl>
+    <p>Skim any new cloud for points and lasting speed. The reserve from clouds and recoveries is capped at 80 m/s. Near terrain the 19 m clearance guard can raise you. Guard movement does not count as lift.</p>
+   </section>
+   <section id="settings" hidden>
+    <div id="options"></div>
+    <p id="audioState"></p><p>Settings stay in this tab while the game is open. Your flight is not saved.</p>
+   </section>
+  </div>
+  <footer><button id="home">Title</button><button id="retryButton">Restart</button><button id="resume" class="primary">Resume flight</button></footer>
+ </div>
+</dialog>
+<section id="boot" role="status"><svg aria-hidden="true"><use href="#crest"/></svg><p id="bootMessage">Preparing the valley…</p><button hidden id="bootRetry" class="primary">Retry</button></section>
+<script>
+(()=>{
+ const retry=document.getElementById('bootRetry');
+ retry.onclick=()=>location.reload();
+ function missing(){
+  if(window.GameHost||!retry.hidden)return;
+  document.getElementById('bootMessage').textContent='The flight could not load. Check the game files or your connection, then retry.';
+  retry.hidden=false
+ }
+ window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')missing()},true);
+ window.setTimeout(missing,15000)
+})()
+</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@ export const NEXUS_ENGINE_RELEASE_VERSION = NEXUS_ENGINE_VERSION;
 
 export const OPEN_ABOVE_RELEASE_IDENTITY = Object.freeze({
   engineChannel: NEXUS_ENGINE_CHANNEL,
-  engineCommit: "ad22fb4986b65656cdd8015c92677c3f66905d8c",
+  engineCommit: "0c393ff8d936af59ee330355c860f218b459503b",
   engineVersion: NEXUS_ENGINE_RELEASE_VERSION,
   registryHash: NEXUS_ENGINE_REGISTRY_HASH
 });

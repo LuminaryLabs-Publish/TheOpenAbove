@@ -12,6 +12,7 @@ export function advanceDiveRecovery(previous,flight,{held=false,pullBack=0,dt=1/
   if(!flight||!Number.isFinite(flight.canopyCollapse)||!Number.isFinite(flight.vy))
     throw new TypeError("Slingshot requires valid canopy and vertical flight state");
   const state=previous||createDiveRecoveryState();
+  if(flight.clearanceCorrection>0)return {...createDiveRecoveryState(),awards:state.awards,lastEvent:state.lastEvent,event:null};
   const collapse=clamp(flight.canopyCollapse,0,1);
   const updraft=Number.isFinite(flight.wind?.y)?flight.wind.y:0;
   const d=clamp(Number(dt)||0,0,.05);
