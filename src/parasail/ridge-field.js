@@ -52,16 +52,18 @@ export function ridgeField(nx=160,nz=220,west=-8900,south=2400,river=false){
 }
 
 export function flightClearance(flight,ground){
-  let clearance=Infinity,seconds=0;
+  let clearance=Infinity,seconds=0,alertIn=null;
+  const floor=flight.suit?4+15*flight.inflation:19;
   const speed=Math.hypot(flight.vx,flight.vz);
   const window=Math.max(3,Math.min(6,speed/18));
   const count=Math.ceil(Math.max(window*4,window*speed/10));
   for(let k=0;k<=count;k++){
     const t=window*k/count;
     const gap=flight.y+t*flight.vy-ground(flight.x+t*flight.vx,flight.z+t*flight.vz);
+    if(alertIn===null&&gap<floor)alertIn=t;
     if(gap<clearance){clearance=gap;seconds=t;}
   }
-  return {clearance,seconds};
+  return {clearance,seconds,alertIn};
 }
 
 // Compare rising air at three bearings. Exclude points behind intervening terrain.

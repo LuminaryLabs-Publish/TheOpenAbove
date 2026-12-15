@@ -94,11 +94,18 @@ export function atmosphere(scene){
       dummy.rotation.set(i,t*7,a+t);
       put(f.x+Math.cos(a)*r,f.y+1+Math.sin(a)*r+age*(5-3*age),f.z+Math.sin(i)*r,.055,.17*(1-age/1.7),.025,[gold,blue,white][i%3]);
     }
-    if(f.mode==="jet")for(let i=0;i<32;i++){
-      const u=(t*3+i/32)%1,l=(i%2?.29:-.29)+.072*u*Math.sin(71*i);
-      const back=.353-u*f.pitch*1.36;
-      dummy.rotation.set(f.pitch,-f.yaw,f.bank,"YXZ");
-      put(f.x+l*Math.cos(f.yaw)-back*Math.sin(f.yaw),f.y+.23-u*1.36,f.z+back*Math.cos(f.yaw)+l*Math.sin(f.yaw),.009,.072*(1-u),.009,i%3?blue:white);
+    // Nearby suspended flecks pass the pilot at the air-relative speed.
+    if(f.suit&&f.inflation===0&&f.wind&&f.elapsed>0){
+      velocity.set(f.vx-f.wind.x,f.vy-f.wind.y,f.vz-f.wind.z);
+      const speed=velocity.length(),strength=Math.min(1,speed/110)*(.32+.68*f.near);
+      dummy.quaternion.setFromUnitVectors(axis,velocity.normalize());
+      for(let i=0;i<38;i++){
+        const u=(i*.618034+f.distance/46)%1,r=2.5+i%9,a=i*2.4;
+        const reach=(1-u)*46-5,fade=Math.sin(Math.PI*u)*strength;
+        const offset=r*Math.cos(a);
+        put(f.x+velocity.x*reach+offset*Math.cos(f.yaw),f.y+velocity.y*reach+r*Math.sin(a),
+          f.z+velocity.z*reach+offset*Math.sin(f.yaw),.016*fade,fade*speed*.023,.016*fade,i%4?white:blue);
+      }
     }
     sparks.count=count;sparks.instanceMatrix.needsUpdate=true;sparks.instanceColor.needsUpdate=true;
   }

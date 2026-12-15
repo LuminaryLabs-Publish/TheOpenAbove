@@ -280,3 +280,17 @@ h1,h2,h3,.kicker,.signature,#startButton{font-family:Jost,system-ui,sans-serif}
 @media(max-height:525px) and (max-width:560px){
  #coach{display:none}
 }
+#chargeValue{font-size:.83em;letter-spacing:.025em;margin-top:.28em;color:var(--ice)}
+#chargeValue.ready,#air .fast{color:#ffbb70;font-weight:750}
+.chargeTrack{height:3px;border-radius:3px;overflow:hidden;background:#91c4d645;margin:.35em 0 .12em}
+#chargeFill{display:block;height:100%;background:#ffad68;transform-origin:left}
+#canopyLaunch{color:var(--ice);font-weight:650}
+@media(max-width:760px){
+  .links{gap:4px 11px}
+  .links button{font-size:.87rem}
+  #guide{top:calc(var(--top) + 117px)}
+}
+@media(max-height:470px) and (min-width:540px){
+  #guide{top:var(--top);max-width:35%}
+  .hero p{margin:.65em 0}
+}

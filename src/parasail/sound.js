@@ -1,6 +1,6 @@
 // One graph per game, all loops silent until a deliberate gesture.
 export function flightSound(){
-  let ctx,master,filter,pan,variometer,available=true,closed=false;
+  let ctx,master,filter,spool,pan,variometer,available=true,closed=false;
   const channels={};
   function init(){
     if(ctx||closed||!available)return;
@@ -10,7 +10,7 @@ export function flightSound(){
       const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
       const data=noise.getChannelData(0);
       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-      for(const [key,freq] of [["wind",620],["fabric",2600],["harness",188],["vario",730],["music",196]]){
+      for(const [key,freq] of [["wind",620],["jet",132],["fabric",2600],["harness",188],["vario",730],["music",196]]){
         const g=ctx.createGain();g.gain.value=0;channels[key]=g;
         if(key==="wind"&&ctx.createStereoPanner){
           pan=ctx.createStereoPanner();g.connect(pan);pan.connect(master);
@@ -25,6 +25,7 @@ export function flightSound(){
           const player=ctx.createBufferSource();player.buffer=noise;player.loop=true;
           player.connect(band);band.connect(g);player.start();
           if(key==="wind")filter=band;
+          if(key==="jet"){spool=band;band.Q.value=4}
         }
       }
     }catch{available=false}
@@ -47,9 +48,12 @@ export function flightSound(){
     if(pan)set(-.65*Math.tanh((w.x*Math.cos(f.yaw)+w.z*Math.sin(f.yaw))/9),pan.pan,.18);
     const brakes=f.leftBrake+f.rightBrake;
     const turbine=f.mode==="jet";
-    set(turbine?920+540*f.energy:300+speed*750+Math.max(0,f.vy)*90,filter.frequency);
-    set(p.wind*(.17+speed*.45+Math.min(.16,Math.abs(f.vy)*.02)),channels.wind.gain);
-    set(p.fabric*f.inflation*(.016+.1*(1-f.pressure)+.14*Math.min(1,f.recoveryLift)),channels.fabric.gain);
+    const rush=f.near||0;
+    set(100+speed*95+(f.burst>0?110:0),spool.frequency,.12);
+    set(turbine?p.harness*(f.burst>0?1.32:.94):0,channels.jet.gain,.09);
+    set(300+speed*750+rush*640+Math.max(0,f.vy)*19,filter.frequency);
+    set(p.wind*(.17+speed*.41+rush*.2+Math.min(.16,Math.abs(f.vy)*.02)),channels.wind.gain);
+    set(p.fabric*(f.suit&&f.inflation===0?.65:f.inflation)*(.016+.1*(1-f.pressure)+.14*Math.min(1,f.recoveryLift)),channels.fabric.gain);
     set(p.harness*(turbine?.85:.07+.57*brakes),channels.harness.gain);
     set(570+Math.max(0,f.vy)*65,variometer.frequency);
     set(p.vario*(f.vy>.4&&f.elapsed%.75<.14?.065:0),channels.vario.gain,.016);

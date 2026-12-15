@@ -6,6 +6,15 @@ export function airflow(wind,yaw){
   return {speed,angle,heading,tail:speed*Math.cos(angle)};
 }
 export function coach(f,touch){
+  if(f.suit&&f.mode==="fall")return touch?"Release Dive to spread your wings":"Release Space to spread your wings";
+  if(f.mode==="jet")return touch?"Hold Pull to climb":"Hold W to climb";
+  if(f.mode==="wingsuit"){
+    if(f.elapsed<4)return touch?"Steer with ← → · Pull to rise":"A / D to bank · W to pull up";
+    if(f.elapsed<10)return "Skim 5–35 m above terrain to charge";
+    if(f.elapsed<16)return touch?"Hold Jet for thrust · Chute to glide":"Hold J for thrust · C for canopy";
+    if(f.elapsed<22)return touch?"Hold Dive to tuck":"Hold Space to tuck";
+    return "";
+  }
   if(f.mode==="fall")return touch?"Tap Open to glide":"Press C to reopen your wing";
   if(f.mode!=="glide")return "";
   if(f.elapsed<6)return touch?"Hold ← or → to steer":"Hold A or D to steer";

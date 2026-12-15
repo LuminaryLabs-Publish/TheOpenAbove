@@ -315,6 +315,19 @@ export function createMountains(scene){
     trees.count=0;trees.name="Grove "+i;scene.add(trees);return trees;
   });
   const cedar=new THREE.Color("#16443c"),fir=new THREE.Color("#547d51"),larch=new THREE.Color("#cf9434");
+  // Bucket crowns once so close flight can pass between individual trees.
+  const crownsAt=new Map();
+  const cell=(a,b)=>a*4096+b;
+  function flightGround(x,z){
+    let floor=ground(x,z);
+    if(Math.abs(x)>1960||z>1820||z< -6810)return floor;
+    const nearby=crownsAt.get(cell(Math.floor(x/32),Math.floor(z/32)));
+    if(nearby)for(const tree of nearby){
+      const d=Math.hypot(tree.x-x,tree.z-z);
+      if(d<tree.range)floor=Math.max(floor,tree.y-Math.max(0,d-3)*tree.slope);
+    }
+    return floor;
+  }
   const trunk=new THREE.Object3D();
   let count=0;
   for(let i=0;i<32000&&count<7000;i++){
@@ -327,6 +340,14 @@ export function createMountains(scene){
     trunk.position.set(x,h+height*.25,z);trunk.scale.set(breadth,height,breadth*.91);trunk.updateMatrix();
     const trees=groves[3*Math.floor((1780-z)/950)+Math.floor((x+1925)*3/3850)];
     if(trees.count>=700)continue;
+    const tree={x,z,y:h+.9*height,range:breadth*1.5+3,slope:.6*height/breadth};
+    for(let a=Math.floor((x-tree.range)/32);a<=Math.floor((x+tree.range)/32);a++){
+      for(let b=Math.floor((z-tree.range)/32);b<=Math.floor((z+tree.range)/32);b++){
+        const k=cell(a,b);
+        if(!crownsAt.has(k))crownsAt.set(k,[]);
+        crownsAt.get(k).push(tree);
+      }
+    }
     trees.setMatrixAt(trees.count,trunk.matrix);
     trees.setColorAt(trees.count++,(hash(i,8)>.94+.16*Math.cos(x*.012+z*.008)?larch:hash(i,91)>.57?fir:cedar).clone().multiplyScalar(.76+hash(i,7)*.99));count++;
     const u=(x+2048)/4,v=(z+6992)*2048/9024;
@@ -368,7 +389,7 @@ export function createMountains(scene){
     }
     return inside;
   }
-  return {field:{ground,surface},cable,update,get visible(){return visible},get total(){return chunks.size}};
+  return {field:{ground,surface,flightGround},cable,update,get visible(){return visible},get total(){return chunks.size}};
 }
 
 export function createThermalBirds(scene){

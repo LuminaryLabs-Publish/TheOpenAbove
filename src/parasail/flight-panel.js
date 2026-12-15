@@ -18,9 +18,9 @@ export function flightPanel({zones,trail,expedition,destinationChanged,preferenc
   const target=$("destination"),panel=$("log");
   function options(){
     const rows=[
-      ["wing","Wing",wings],["pilot","Pilot kit",pilots],["trim","Trim",trims],
+      ["wing","Canopy",wings],["pilot","Pilot kit",pilots],["trim","Trim",trims],
       ["mute","Mute all audio"],["wind","Wind",0,1,.05],["fabric","Canopy",0,1,.05],
-      ["harness","Harness",0,1,.05],["vario","Climb tone",0,1,.05],["music","Music",0,1,.05],
+      ["harness","Harness & jet",0,1,.05],["vario","Climb tone",0,1,.05],["music","Music",0,1,.05],
       ["size","Instrument size",.9,1.3,.1],["opacity","Panel opacity",.7,1,.05],
       ["key","Touch size",44,58,2],["touch","Always show touch controls"],
       ["contrast","High contrast"],["reduced","Reduce motion"],["low","Reduce effects"],
@@ -121,7 +121,7 @@ export function flightPanel({zones,trail,expedition,destinationChanged,preferenc
       $("skills").textContent=[["precision","Drop 35 m and finish opening 35–150 m above ground"],["ridge","Glide 4 s at 35–105 m clearance"],["jetClimb","Climb 25 m on one burn"]].map(([id,label])=>(pilot[id]?"✓ ":"○ ")+label).join("\n");
       $("summary").textContent=plan.visited.length===13?"All clouds visited · Flight debrief":"This flight";
       $("records").textContent=plan.visited.length+"/13 clouds · "+plan.corridors.length+"/9 corridors · "+plan.completed.length+" expeditions · "+plan.bonus.toLocaleString()+" bonus points";
-      $("ledger").textContent="Peak "+Math.round(book.peakSpeed*3.6)+" km/h · Best climb "+book.bestClimb.toFixed(1)+" m · Low flight "+book.bestRidge.toFixed(1)+" s · Speed reserve "+flight.chainVelocity.toFixed(2)+" / 80 m/s · Guard correction "+flight.protectedRise.toFixed(1)+" m";
+      $("ledger").textContent="Peak "+Math.round(book.peakSpeed*3.6)+" km/h · Best pass "+Math.round(flight.bestRun)+" m · Proximity "+Math.floor(flight.skimScore)+" pts · Best climb "+book.bestClimb.toFixed(1)+" m · Low flight "+book.bestRidge.toFixed(1)+" s · Speed reserve "+flight.chainVelocity.toFixed(2)+" / 80 m/s · Guard correction "+flight.protectedRise.toFixed(1)+" m";
       $("achieved").textContent=book.stamps.join(" · ")||"No stamps yet";
       illustrate(book,trail.found);
     }
@@ -168,9 +168,9 @@ export function noticeQueue(){
     if(el.textContent!==text)el.textContent=text;
     el.hidden=!text;el.dataset.tier=warning?3:current?.tier??0;
   }
-  function dismissPrompt(){
-    if(current?.text.startsWith("Hold "))current=null;
-    for(let i=pending.length-1;i>=0;i--)if(pending[i].text.startsWith("Hold "))pending.splice(i,1);
+  function dismissPrompt(prefix="Hold "){
+    if(current?.text.startsWith(prefix))current=null;
+    for(let i=pending.length-1;i>=0;i--)if(pending[i].text.startsWith(prefix))pending.splice(i,1);
   }
   return {add,update,dismissPrompt,reset(){current=null;pending.length=0;update(0,"")},state:()=>({text:$("toast").textContent,waiting:pending.map(e=>e.text)})};
 }

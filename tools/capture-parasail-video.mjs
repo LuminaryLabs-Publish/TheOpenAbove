@@ -52,7 +52,7 @@ try{
   await page.waitForFunction(()=>window.GameHost?.getState?.().mode==="parasailing"&&
     document.getElementById("boot")?.hidden===true,null,{timeout:45000});
   const initial=await page.evaluate(()=>window.GameHost.getState());
-  await page.getByRole("button",{name:"BEGIN FLIGHT"}).click();
+  await page.getByRole("button",{name:"Paraglider"}).click();
   await page.mouse.move(1275,715);
   const offset=(Date.now()-recordingStart)/1000;
   const shots=[];

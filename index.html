@@ -9,17 +9,17 @@
 <link rel="stylesheet" href="./src/parasail/flight.css">
 </head>
 <body data-mode="menu">
-<canvas id="game" tabindex="-1" aria-label="Alpine parasailing. Open the flight log with P for navigation, controls and settings."></canvas>
+<canvas id="game" tabindex="-1" aria-label="Alpine wingsuit and canopy flight. Open the flight log with P for navigation, controls and settings."></canvas>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
 <symbol id="crest" viewBox="0 0 72 48"><path d="M3 38 25 12l8 8L47 4l22 34M16 38l9-12 9 12 14-20 12 20M4 43h64" stroke="currentColor" stroke-width="2.5" fill="none"/><circle cx="20" cy="8" r="5" fill="#ff914c"/></symbol>
 </defs></svg>
 <main id="menu" hidden>
 <div class="hero">
-<div class="kicker"><svg aria-hidden="true"><use href="#crest"/></svg>ALPINE JOURNAL <b>/</b> 01</div>
+<div class="kicker"><svg aria-hidden="true"><use href="#crest"/></svg>GLASS RIVER <b>/</b> ALPINE FLIGHT</div>
 <h1>The Open<br><span>Above</span></h1>
-<p>Ride the rising air above Glass River.<br>Skim clouds to build speed.</p>
-<button class="primary" id="startButton" aria-label="BEGIN FLIGHT">Begin flight <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><path d="M4 20 20 4M5 4h15v15" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-<div class="links"><button id="learn">How to fly</button><button id="tune">Settings</button></div>
+<p>Skim the ridges in a wingsuit.<br>Fire your jetpack to climb into the clouds.</p>
+<button class="primary" id="startButton" aria-label="Launch wingsuit">Launch wingsuit <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><path d="M4 20 20 4M5 4h15v15" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<div class="links"><button id="canopyLaunch">Paraglider</button><button id="learn">How to fly</button><button id="tune">Settings</button></div>
 </div>
 <div class="signature">LUMINARY LABS</div>
 </main>
@@ -28,10 +28,11 @@
    <span id="vario">0 m/s</span>
    <span class="meter"><i id="boostFill"></i></span>
    <strong id="altValue">0</strong> m <span class="unit">above ground</span>
-   <div><b id="speedValue">0</b> km/h <span class="unit">ground</span></div>
+   <div><b id="speedValue">0</b> km/h</div>
+   <div id="chargeValue"></div><div class="chargeTrack"><i id="chargeFill"></i></div>
  </div>
  <div id="actions"><button id="soundButton" aria-label="Mute flight audio" title="Mute flight audio">♪</button><button id="logButton" aria-label="Flight log">Flight log <kbd>P</kbd></button></div>
- <div id="gear"><button id="cut" aria-keyshortcuts="C">Cut · C</button><button id="jet" data-control="jet" aria-keyshortcuts="J">Jet · J</button></div>
+ <div id="gear"><button id="cut" aria-keyshortcuts="C">Chute · C</button><button id="jet" data-control="jet" aria-keyshortcuts="J">Jet · J</button></div>
  <aside class="glass" id="score"><strong id="progressValue"></strong> <span id="comboScore"></span><div id="distance"></div></aside>
  <aside id="wind" class="glass"><div id="airflow"><span id="drift">↑</span><span id="windSpeed"></span></div><b id="liftHint"></b><div id="canopyStatus"></div></aside>
  <div id="guide" hidden><span id="direction" aria-hidden="true">↑</span><span id="gateDistance"></span></div>
@@ -76,17 +77,17 @@
     <h3>Read the mountain</h3>
     <p>Turn left for the red cable station and Sun Pass, or right to follow Glass River. The wind arrow shows which way the air carries you relative to your wing. Aim it straight up for a tailwind. Birds circle in rising air. Orange ribbons rise and blue ribbons sink.</p>
     <dl>
-     <dt>C · Cut / Open</dt><dd>Release the wing to freefall. Press again for a fresh canopy. Allow 1.65 seconds for inflation.</dd>
-     <dt>J · Jet</dt><dd>After release, hold to fly for four seconds. Steer and pull to climb or pitch to accelerate. Glide to recharge. After depletion, release and wait for 20%.</dd>
-     <dt>A / D · ← / →</dt><dd>Pull one brake to turn. Release to level out.</dd>
-     <dt>W · Pull</dt><dd>Pull back to catch rising air. In still air you glide down.</dd>
-     <dt>S · Pitch</dt><dd>Pitch forward for a faster descent.</dd>
-     <dt>Shift · Flare</dt><dd>Brake with both hands to slow down. Your earned reserve remains.</dd>
-     <dt>Space · Dive</dt><dd>Hold to fold the wing and descend. After a deep dive, release and pull in a rising current to recover speed and lift.</dd>
+     <dt>A / D · ← / →</dt><dd>Bank into a turn. Release to level out.</dd>
+     <dt>W / S · ↑ / ↓</dt><dd>Pull up to trade speed for height. Pitch down to accelerate. The wind carries you sideways and changes your climb.</dd>
+     <dt>J · Jet</dt><dd>Hold for up to four seconds. Pull up to climb. Release to recharge. After depletion, release and wait for 20%.</dd>
+     <dt>Low passes</dt><dd>Fly the wingsuit 5–35 m above the surface at 126 km/h horizontal speed or faster. Clean metres earn points and recharge fuel. Bank 160 m for 1.5 seconds of overdrive on your next jet ignition.</dd>
+     <dt>Space · Dive</dt><dd>Tuck into freefall. Release to spread the suit, then pull up. Under canopy, hold to fold the wing, then release and pull in rising air for a slingshot.</dd>
+     <dt>C · Chute / Cut</dt><dd>Deploy a canopy for precision flying and thermal soaring. Allow 1.65 seconds to open. Cut it to return to the wingsuit.</dd>
+     <dt>Shift · Flare</dt><dd>Spread out to slow down. The cloud reserve stays with you.</dd>
      <dt>P · Flight log</dt><dd>Pause, choose a compass target, plan clouds or change settings.</dd>
      <dt>R · Restart</dt><dd>Start a fresh flight. Escape resumes or returns to the title screen.</dd>
     </dl>
-    <p>Skim any new cloud for points and lasting speed. The reserve from clouds and recoveries is capped at 80 m/s. Near terrain the 19 m clearance guard can raise you. Guard movement does not count as lift.</p>
+    <p>Skim any new cloud for points and lasting speed. The reserve from clouds and recoveries is capped at 80 m/s. The clearance guard allows 4 m in a suit and 19 m under a full canopy. Assisted movement earns no skim points. The suit tops out at 190 m/s relative to air.</p>
    </section>
    <section id="settings" hidden>
     <div id="options"></div>

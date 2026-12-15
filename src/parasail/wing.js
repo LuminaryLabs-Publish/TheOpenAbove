@@ -1,3 +1,5 @@
+import {suitFabric} from "./suit-fabric.js";
+import {suitActive} from "./wingsuit.js";
 import kit from "./flight-kit.json" with {type:"json"};
 import art from "./pilot.json" with {type:"json"};
 import {windAt,terrainHeight} from "./parasail-flight-sim.js";
@@ -55,6 +57,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
   const arms=["L","R"].map(s=>part("Arm"+s));
   const legs=["L","R"].map(s=>part("Leg"+s).add(part("Shin"+s)));
   rider.add(part("Pilot"),...arms,...legs);
+  const fabricPose=suitFabric(rider,arms,legs,palette);
   const jets=[-1,1].map(sign=>{
     const nozzle=new THREE.Mesh(new THREE.ConeGeometry(.085,1,10,12).translate(0,.5,0),
       new THREE.MeshBasicMaterial({color:0x74edff,transparent:true,opacity:.92,blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -151,23 +154,24 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     };
     frame++;equipment(state);charge.value=state.energy??1;
     const free=state.mode==="fall",powered=state.mode==="jet",opening=state.mode==="opening";
+    const flying=suitActive(state);
     const reach=state.inflation??1;
     rig.visible=wing.visible=reach>0;
     for(const jet of jets){
-      jet.visible=powered;jet.scale.y=.82+.17*Math.sin(state.elapsed*43+jet.position.x*7);
+      jet.visible=powered;jet.scale.y=(state.burst>0?1.8:.88)+.17*Math.sin(state.elapsed*43+jet.position.x*7);
     }
     wing.material.color.set(state.serial%2?"#b6ffff":"#ffffff");
     root.position.set(state.x,state.y,state.z);
     root.rotation.set(0,-state.yaw,state.bank,"YXZ");
     const drift=Math.sin(state.elapsed*5);
-    pose(rider,free?-1.16+.16*state.pitch+.05*drift:powered?state.pitch:opening?-.88*(1-reach):-state.pitch*.53,-state.sway*.44+.08*(state.rightBrake-state.leftBrake),-state.sway);
+    pose(rider,flying?state.pitch-Math.PI/2:free?-1.16+.16*state.pitch+.05*drift:powered?state.pitch:opening?-.88*(1-reach):-state.pitch*.53,-state.sway*.44+.08*(state.rightBrake-state.leftBrake),flying?0:-state.sway);
     rider.position.y=-.11*state.canopyCollapse;
     rider.updateMatrix();
     wing.material.emissiveIntensity=.21+.16*state.pressure;
     for(const [i,leg] of legs.entries()){
       const sign=i?1:-1;
-      pose(leg,(free?-.09:powered?.08:1.2*reach)+.09*sign*drift+.19*state.pitch,sign*.05,sign*(free?.34:powered?.19:.1));
-      leg.children[0].rotation.x=(free?-.65:powered?-.18:-.83*reach)+.09*sign*drift;
+      pose(leg,flying?.05+.045*sign*drift:(free?-.09:powered?.08:1.2*reach)+.09*sign*drift+.19*state.pitch,sign*.05,sign*(flying?(free?.14:.41):free?.34:powered?.19:.1));
+      leg.children[0].rotation.x=flying?.16-.08*sign*state.bank:(free?-.65:powered?-.18:-.83*reach)+.09*sign*drift;
     }
     gust=.024+.085*(1-state.pressure)+.012*Math.min(6,Math.abs(state.wind?.updraft??0));
     const span=THREE.MathUtils.smoothstep(reach,.22,1),height=THREE.MathUtils.smoothstep(reach,0,.63);
@@ -186,8 +190,8 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     for(const [side,arm] of arms.entries()){
       const sign=side?1:-1;
       const brake=side?state.rightBrake:state.leftBrake;
-      const sweep=free?1.68+.08*drift:powered?2.54:1.03+.91*(1-reach)+.72*brake;
-      pose(arm,free?.22:powered?.21:-.08,.18*sign,-sign*sweep,"ZXY");
+      const sweep=flying?(free?2.9:1.83+.14*sign*state.bank+.035*drift):free?1.68+.08*drift:powered?2.54:1.03+.91*(1-reach)+.72*brake;
+      pose(arm,flying?.06+.1*sign*state.bank:free?.22:powered?.21:-.08,.18*sign,-sign*sweep,"ZXY");
       arm.updateMatrix();
       if(!rig.visible)continue;
       for(let k=0;k<8;k++){
@@ -201,9 +205,10 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
         lines.setXYZ(n++,tip.x,tip.y,tip.z);
       }
     }
+    fabricPose(state,flying);
     lines.needsUpdate=true;
   }
-  return {root,update,castoffs,dispose(){
+  return {root,arms,update,castoffs,dispose(){
     root.removeFromParent();
     wing.material.map.dispose();
     for(const m of pool){m.removeFromParent();m.geometry.dispose();m.material.dispose()}

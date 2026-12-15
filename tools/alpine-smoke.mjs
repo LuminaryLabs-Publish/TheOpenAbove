@@ -41,8 +41,15 @@ for(const mobile of [false,true]){
    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pos]});
    s=await step(4);assert(s.flight.yaw<0);
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-   await tap('#cut');assert.equal((await step()).flight.mode,'fall');
+   assert.equal(s.flight.mode,'wingsuit');
+   const burn=await point('#jet'),pull=await point('[data-control="up"]');
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...burn,id:1},{...pull,id:2},{...pos,id:3}]});
+   const before=s.flight.yaw;s=await step(5);assert(s.flight.yaw<before);assert(s.flight.mode==='jet'&&s.flight.energy<1&&s.flight.vy>0);
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   assert.equal((await step()).flight.mode,'wingsuit');
    await tap('#cut');assert.equal((await step()).flight.mode,'opening');
+   assert.equal((await step(17)).flight.mode,'glide');
+   await tap('#cut');assert.equal((await step()).flight.mode,'wingsuit');
    await tap('#logButton');assert((await step()).paused);
    await tap('#retryButton');assert.equal((await step()).score,0);
  }else{
@@ -51,6 +58,8 @@ for(const mobile of [false,true]){
    await click('#nearby');assert.equal((await step()).expedition.selected.length,3);
    await shot('map');await click('#resume');
    if(process.env.OA_EXPEDITION){
+     await page.keyboard.press('p');await click('#home');await click('#canopyLaunch');
+     await page.keyboard.press('p');await click('#nearby');await click('#resume');
      await page.setViewportSize({width:336,height:192});
      for(let k=0;k<36;k++){
        s=await step(10);
@@ -58,13 +67,14 @@ for(const mobile of [false,true]){
      }
      console.log(JSON.stringify({elapsed:s.flight.elapsed,score:s.score,trip:s.expedition}));
      assert.equal(s.expedition.bonus,1500);
-     await page.keyboard.press('r');await step();
+     await page.keyboard.press('p');await click('#home');await click('#startButton');await step();
    }
    await page.keyboard.down('d');s=await step(4);await page.keyboard.up('d');assert(s.flight.yaw>0);
-   await page.keyboard.down('Space');s=await step(7);await page.keyboard.up('Space');assert(s.flight.canopyCollapse>.4);
-   await page.keyboard.press('c');assert.equal((await step()).flight.mode,'fall');
+   await page.keyboard.down('Space');s=await step(7);await page.keyboard.up('Space');assert(s.flight.mode==='fall'&&s.flight.vy<0);
+   assert.equal((await step()).flight.mode,'wingsuit');
    await page.keyboard.down('j');s=await step(3);await page.keyboard.up('j');assert(s.flight.mode==='jet'&&s.flight.energy<1);
    await page.keyboard.press('c');assert.equal((await step(17)).flight.mode,'glide');
+   await page.keyboard.press('c');assert.equal((await step()).flight.mode,'wingsuit');
    await page.keyboard.press('r');s=await step();assert(s.flight.elapsed<.2&&s.score===0&&s.render.discarded===0);
  }
  console.log(JSON.stringify({mobile,frame:s.render.frame,calls:s.render.calls,triangles:s.render.triangles,errors}));

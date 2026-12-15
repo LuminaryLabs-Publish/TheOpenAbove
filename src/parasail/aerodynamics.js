@@ -10,14 +10,23 @@ export function harness(s,c,w,d){
     if(mode==="glide"){mode="fall";inflation=drop=0;serial++}
     else if(mode!=="opening")mode="opening";
   }
-  const free=mode==="jet"||mode==="fall";
+  const free=mode==="jet"||mode==="fall"||mode==="wingsuit";
   if(!c.jet&&energy>=.2)lockout=false;
-  if(free)mode=c.jet&&energy>0&&!lockout?"jet":"fall";
+  if(free){
+    if(c.jet&&energy>0&&!lockout)mode="jet";
+    else mode=s.suit&&!c.collapse?"wingsuit":"fall";
+  }
   if(mode==="opening")inflation=inflation+d/1.65>1-1e-9?1:inflation+d/1.65;
-  energy=Math.min(1,Math.max(0,energy+d*(mode==="jet"?-.25:mode==="glide"?.105:.043)));
+  energy=Math.min(1,Math.max(0,energy+d*(mode==="jet"?-.25:mode==="glide"?.105:mode==="wingsuit"?.072:.043)));
   if(energy<=1e-6)lockout=true;
   lowRun=mode==="glide"&&s.glide>=35&&s.glide<=105&&!s.clearanceCorrection?lowRun+d:0;
-  return {mode,energy,inflation,serial,lockout,drop,precision,ridge:ridge||lowRun>=4,jetClimb,lowRun,climb};
+  const equipment={mode,energy,inflation,serial,lockout,drop,precision,ridge:ridge||lowRun>=4,jetClimb,lowRun,climb};
+  if(s.suit){
+    const fire=mode==="jet"&&s.mode!=="jet"&&s.charge>=1;
+    Object.assign(equipment,{suit:true,charge:fire?0:s.charge,
+      burst:mode==="jet"?Math.max(0,(fire?1.5:s.burst)-d):0});
+  }
+  return equipment;
 }
 export function ballistic(s,c,w,d,e,chainVelocity){
   const jet=e.mode==="jet",open=e.mode==="opening";

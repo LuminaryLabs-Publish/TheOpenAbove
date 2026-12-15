@@ -1,3 +1,4 @@
+import {suitActive,suitForces,skim} from "./wingsuit.js";
 import {equipment,harness,ballistic} from "./aerodynamics.js";
 // Renderer-neutral wind and parasail dynamics.
 import {resolveWindRidingSteering} from "../domains/parasailing/wind-riding/steering-kit.js";
@@ -86,6 +87,18 @@ export function createParasailState(){
   return {...equipment(),swayRate:0,diveHead:0,clearanceCorrection:0,protectedRise:0,verticalRate:-.2,solverVy:-.2,horizontalSpeed:18.8,pressure:1,leftBrake:0,rightBrake:0,x:0,y:500,z:180,yaw:0,bank:0,pitch:0,airspeed:20.5,
     vx:0,vy:-.2,vz:-18.8,elapsed:0,distance:0,glide:0,sway:0,wind:null,canopyCollapse:0,chainVelocity:0,recoveryLift:0};
 }
+export function createWingsuitState(ground=terrainHeight,canopy=false){
+  const state={...createParasailState(),suit:true,burst:0,charge:0,run:0,bestRun:0,lowDistance:0,skimScore:0,near:0};
+  if(!canopy){
+    const x=270,z=180,y=ground(x,z)+105,wind=windAt(x,y,z,0);
+    const vx=wind.x,vz=wind.z-58,vy=wind.y-10;
+    Object.assign(state,{mode:"wingsuit",inflation:0,canopyMode:"released",x,y,z,wind,
+      pitch:Math.atan2(-10,58),vx,vy,vz,verticalRate:vy,solverVy:vy,
+      airspeed:Math.hypot(58,10),horizontalSpeed:Math.hypot(vx,vz)});
+  }
+  state.glide=state.y-ground(state.x,state.z);
+  return state;
+}
 export function advanceParasail(state,control={},dt=1/60,ground=terrainHeight){
   const d=clamp(Number(dt)||0,0,1/20);
   // Integrate normal display rates on a shared 120 Hz grid. Sample edge
@@ -105,12 +118,17 @@ function flightStep(state,control,d,ground){
   const w=windAt(state.x,state.y,state.z,state.elapsed);
   const chainVelocity=Math.min(80,Math.max(0,Number(state.chainVelocity)||0,Number(control.chainVelocity)||0));
   const e=harness(state,control,w,d);
-  const vector=e.mode==="glide"?glideVector(state,control,w,d,chainVelocity):ballistic(state,control,w,d,e,chainVelocity);
+  const vector=suitActive(e)?suitForces(state,control,w,d,e,chainVelocity):
+    e.mode==="glide"?glideVector(state,control,w,d,chainVelocity):ballistic(state,control,w,d,e,chainVelocity);
   const {vx,vy,vz}=vector;
   const x=state.x+vx*d,z=state.z+vz*d;
-  const surface=ground(x,z),minHeight=surface+19;
+  const surface=ground(x,z);
+  // Transition continuously back to the full canopy clearance during inflation.
+  const floor=e.suit?4+15*e.inflation:19;
+  const minHeight=surface+floor;
   const y=Math.max(minHeight,state.y+vy*d);
   const clearanceCorrection=Math.max(0,minHeight-(state.y+vy*d));
+  if(e.suit)skim(state,e,d,y-surface,clearanceCorrection>0,Math.hypot(vx,vz));
   const protectedRise=(state.protectedRise||0)+clearanceCorrection;
   if(e.mode==="glide"&&state.mode==="opening"&&e.drop>=35&&y-surface>=35&&y-surface<=150)e.precision=true;
   return {...e,...vector,solverVy:vy,clearanceCorrection,protectedRise,horizontalSpeed:Math.hypot(vx,vz),x,y,z,vy:y===minHeight?0:vy,

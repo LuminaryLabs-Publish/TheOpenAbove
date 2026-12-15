@@ -48,7 +48,7 @@ for(const {indices,min,max,farIndices} of field.tiles){
 assert.equal(faces.size,70400);
 assert.equal(field.surface(2,-50000),terrainHeight(2,-50000));
 const start=createParasailState();
-assert.deepEqual(flightClearance({...start,vy:-10},()=>460),{clearance:10,seconds:3});
+assert.deepEqual(flightClearance({...start,vy:-10},()=>460),{clearance:10,seconds:3,alertIn:2.25});
 const wind=x=>({y:x>0?4:x===0?1:2});
 assert.equal(scanLift(start,()=>0,wind).label,"RIGHT");
 assert.equal(scanLift(start,x=>x>0?500:0,wind).label,"LEFT");

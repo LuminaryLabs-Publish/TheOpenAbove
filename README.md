@@ -1,6 +1,6 @@
 # The Open Above — Ride the Wind
 
-The active Web experience is a **parasailing flight game**. A human pilot hangs beneath a ram-air canopy and navigates nine broad lift corridors over a mountainous landscape. The focus is on wind-reading, suspension movement and terrain-driven gliding rather than an aircraft or rocket racer.
+Launch in a **wingsuit** above Glass River or choose **Paraglider** for the higher thermal route. Both starts share the same pilot, wind sampler, cloud chain and flight log. Skim the hillside, ignite the twin jets, then open the canopy over the valley.
 
 Playable site: https://luminarylabs-publish.github.io/TheOpenAbove/
 
@@ -8,20 +8,29 @@ Playable site: https://luminarylabs-publish.github.io/TheOpenAbove/
 
 - `src/main.js` dynamically imports `src/parasail/parasail-app.js` with an explicit startup-error fallback.
 - `src/parasail/parasail-flight-sim.js` defines wind sampling, ridge uplift, terrain, sink rate, brake-line steering, and flight corridor contracts.
+- `src/parasail/wingsuit.js` integrates air-relative velocity, bank, pitch, drag, gravity, thrust and clean-pass rewards on the shared 120 Hz simulation grid.
 - `src/parasail/parasail-app.js` owns the canopy and harnessed pilot, suspension lines, mountain mesh, distant silhouettes, angled wind streaks, camera and controls.
 
 The earlier balloon experiment and sky racer remain in the repository for preservation; neither is on the current first-frame path. NexusEngine stays pinned for the legacy domain and portable build proof.
 
 ## Controls
 
-- A / D or Left / Right: left/right brake lines.
-- W / S or Up / Down: modest pitch control.
-- Space or Shift: symmetric flare / brake.
-- P: pause or resume.
-- R: restart.
-- Touch controls appear on narrow displays.
+| Input | Wingsuit | Canopy |
+| --- | --- | --- |
+| A / D or ← / → | Bank left or right | Pull a brake line |
+| W / S or ↑ / ↓ | Trade speed for height or dive | Adjust pitch |
+| Space | Tuck into freefall | Fold the canopy |
+| Shift | Flare to slow down | Pull both brakes |
+| J | Fire the jetpack | Cut the canopy before firing |
+| C | Deploy the canopy in 1.65 seconds | Cut back to the suit |
 
-The wing is **unpowered**. Rising thermals and terrain-driven ridge lift provide altitude; W does not magically make the player climb. Nine forgiving wind corridors provide an optional navigation route. The world offers expansive free gliding and a soft ground-contact limit.
+Press P for the map, journal, controls and settings. R clears the run and restarts with the selected launch. Touch buttons support steering and thrust together. Reduce motion disables camera roll, dynamic field of view and wake trails.
+
+## First low pass
+
+Hold the initial line to descend toward the village. Fly 5–35 m above the surface at a horizontal speed of at least 35 m/s (126 km/h). Each clean metre earns points and extra fuel. A total of 160 m charges a 1.5-second overdrive burst on the next jet ignition. Hold J and pull up with W to climb. A full tank lasts four seconds. Release J after depletion and recharge to at least 20% to restart.
+
+The HUD shows total ground speed and clearance above the terrain, water or protected objects. The guard allows 4 m in the suit and increases to 19 m as the canopy fills. Assisted motion earns no proximity points. The suit has a 190 m/s airspeed limit. These are gameplay rules, not a physical flight rating.
 
 ## Visual approach
 
@@ -44,7 +53,7 @@ npx playwright install --with-deps chromium
 node tools/browser-sky-racing.mjs
 ```
 
-The Chromium smoke test verifies the actual Vite production preview, startup, pitch and steering, downwind motion, long draw distance and exposed wind data.
+The Chromium smoke test flies the production preview through a low pass, overdrive, freefall, deployment and cutaway, then exercises canopy recovery, cloud scoring, navigation, touch steering and reset.
 
 ## Deployment
 
@@ -58,8 +67,7 @@ Enter a distinct cloud with the canopy open or after a controlled dive to regist
 combo, increases score, and adds to the persistent velocity bank.
 
 The velocity bank does not decay with elapsed time, when crossing another cloud, or
-when steering. The active flight simulation retains the greater of its previous
-horizontal speed and the current target speed unless the pilot deliberately flares.
+when steering. The reserve raises the airspeed target. Actual velocity responds to gravity, wind, drag, steering and braking.
 Holding Space to collapse the canopy primarily changes vertical descent and does
 not erase the velocity bank. Starting a new run explicitly resets the bank.
 

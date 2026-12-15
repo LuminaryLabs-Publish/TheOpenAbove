@@ -46,7 +46,37 @@ try {
   assert.equal(startState.combo.totalClouds,13);
   assert.ok(startState.atmosphere.drawDistance>=40000);
   assert.ok(startState.terrain.sampleHeight<startState.flight.y);
-  await page.getByRole("button",{name:"BEGIN FLIGHT"}).click();
+  const state=()=>page.evaluate(()=>window.GameHost.getState());
+  await page.getByRole("button",{name:"Launch wingsuit"}).click();
+  const launch=await state();
+  assert.equal(launch.flight.mode,"wingsuit");
+  assert.ok(launch.render.suitVisible&&!launch.render.canopyVisible);
+  await page.waitForFunction(()=>GameHost.getState().flight.charge===1,null,{timeout:90000});
+  const low=await state();
+  assert.ok(low.flight.glide>=5&&low.flight.glide<=35&&low.flight.lowDistance>=160&&low.flight.bestRun>=120);
+  assert.ok(low.score>=160&&low.flight.protectedRise===0);
+  console.log("Clean proximity pass",low.flight.lowDistance,low.flight.glide);
+  await page.keyboard.down("KeyJ");
+  await page.keyboard.down("KeyW");
+  await flyFor(.85);
+  const thrust=await state();
+  assert.equal(thrust.flight.mode,"jet");
+  assert.ok(thrust.flight.airspeed>low.flight.airspeed+15&&thrust.flight.energy<1);
+  assert.ok(thrust.flight.vy>10&&thrust.flight.charge===0);
+  await page.keyboard.up("KeyW");await page.keyboard.up("KeyJ");
+  await page.keyboard.down("Space");await flyFor(.45);
+  assert.equal((await state()).flight.mode,"fall");
+  await page.keyboard.up("Space");await flyFor(.2);
+  assert.equal((await state()).flight.mode,"wingsuit");
+  await page.keyboard.press("KeyC");await flyFor(1.8);
+  const chute=await state();
+  assert.ok(chute.flight.mode==="glide"&&chute.render.canopyVisible&&!chute.render.suitVisible);
+  await page.keyboard.press("KeyC");await flyFor(.2);
+  assert.equal((await state()).flight.mode,"wingsuit");
+  console.log("Jet, tuck, canopy and return passed",thrust.flight.airspeed);
+  await page.keyboard.press("KeyP");await page.locator("#home").click();
+  await page.getByRole("button",{name:"Paraglider"}).click();
+  assert.equal((await state()).flight.mode,"glide");
   await page.keyboard.down("KeyW");
   await page.keyboard.down("KeyD");
   await page.keyboard.down("Space");
@@ -106,9 +136,18 @@ try {
     "Dive must accumulate real downward distance before earning a slingshot");
   await page.keyboard.down("KeyW");
   await page.keyboard.up("Space");
-  await page.waitForFunction(()=>window.GameHost.getState().slingshot.awards===1,
-    null,{timeout:18000});
+  // Bound the maneuver by simulation time, separately from GPU throughput.
+  const released=await state();
+  console.log("Dive release",released.flight.elapsed,released.slingshot.diveDistance,released.flight.wind.y);
+  await page.waitForFunction(t=>{
+    const s=window.GameHost.getState();
+    return s.slingshot.awards===1||s.flight.elapsed>t+2;
+  },released.flight.elapsed,{timeout:45000});
   const slingshot=await page.evaluate(()=>window.GameHost.getState());
+  assert.equal(slingshot.slingshot.awards,1,JSON.stringify({
+    elapsed:slingshot.flight.elapsed,armed:armed.slingshot,release:released.slingshot,
+    result:slingshot.slingshot,wind:slingshot.flight.wind,flight:slingshot.flight.mode
+  }));
   assert.equal(slingshot.slingshot.lastEvent?.kind,"dive-to-lift-slingshot");
   assert.ok(slingshot.slingshot.lastEvent.updraft>.55,
     "Slingshot requires measured rising air");
@@ -167,7 +206,7 @@ try {
   mkdirSync("artifacts",{recursive:true});
   await page.screenshot({path:"artifacts/parasail-smoke.png"});
   console.log(JSON.stringify({status:"passed",url:base,start:startState.flight,
-    end:endState.flight,combo:chained.combo.combo,render:recovered.render,log:recovered.log,browserErrors:errors,
+    lowPass:low.flight.bestRun,cleanMetres:low.flight.lowDistance,jetAirspeed:thrust.flight.airspeed,end:endState.flight,combo:chained.combo.combo,render:recovered.render,log:recovered.log,browserErrors:errors,
     screenshot:"artifacts/parasail-smoke.png"},null,2));
 } finally {
   if(browser)await browser.close();

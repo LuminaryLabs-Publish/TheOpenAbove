@@ -1,10 +1,12 @@
+import {slipstream} from "./slipstream.js";
+import {suitActive} from "./wingsuit.js";
 import {atmosphere} from "./alpine-fx.js";
 import {createExpedition} from "./expedition.js";
 
 import {flightClearance,scanLift} from "./ridge-field.js";
 import {createFlightLog} from "./flight-log.js";
 import * as THREE from "three";
-import {createParasailState,advanceParasail,terrainHeight,windAt,plume} from "./parasail-flight-sim.js";
+import {createWingsuitState,advanceParasail,terrainHeight,windAt,plume} from "./parasail-flight-sim.js";
 import {createCloudComboDomain} from "../domains/parasailing/cloud-combo/combo-domain.js";
 import {createCloudComboVisualKit} from "../visual/cloud-combo/cloud-combo-cloud-kit.js";
 import {createDiveSlingshotService} from "../domains/parasailing/slingshot/slingshot-service.js";
@@ -131,7 +133,7 @@ export function startParasail(){
   function sample(name){const now=performance.now();timing[name]=+(now-mark).toFixed(3);mark=now}
   const mountains=createMountains(scene),log=createFlightLog();sample("terrainInit");
   const clouds=createClouds(scene),birds=createThermalBirds(scene);
-  const ground=mountains.field.ground;
+  const ground=mountains.field.flightGround;
   const sun={value:0};
   const sky=new THREE.Mesh(new THREE.SphereGeometry(42000,32,16),new THREE.ShaderMaterial({
     uniforms:{sun},side:THREE.BackSide,depthWrite:false,
@@ -150,19 +152,19 @@ export function startParasail(){
   }));
   sky.renderOrder=1;scene.add(sky);
   let canopy=createCanopyRider();scene.add(canopy.root);
-  const ribbons=createWindStreaks(scene),fx=atmosphere(scene);
+  const ribbons=createWindStreaks(scene),fx=atmosphere(scene),wake=slipstream(scene);
   const combos=createCloudComboDomain({heightAt:terrainHeight});
   const slingshot=createDiveSlingshotService();
   const comboClouds=createCloudComboVisualKit(scene,combos.zones);
   const expedition=createExpedition(combos.zones);
   const trail=trailBook(),audio=flightSound(),notices=noticeQueue();
   const menu=$("menu"),instruments=$("instruments"),logUI=$("log"),canvas=$("game");
-  let flight=createParasailState(),started=false,paused=false,disposed=false;
+  let canopyLaunch=false,flight=createWingsuitState(ground),started=false,paused=false,disposed=false;
   let guidance="off",target=null,frame=0,last=performance.now(),acc=0;
   let yawView=0,viewDistance=16,skyTime=0,lastAction=0,guardUntil=0,guardDelta=0;
   const handheld=matchMedia("(pointer:coarse)");
   const input=controls(()=>started&&!paused);
-  const score=()=>combos.current.score+expedition.snapshot().bonus;
+  const score=()=>combos.current.score+expedition.snapshot().bonus+Math.floor(flight.skimScore);
   const panel=flightPanel({zones:combos.zones,expedition,trail,
     read:()=>({flight,started,guidance,book:log.snapshot(),score:score(),audio:audio.state}),
     destinationChanged:value=>{guidance=value;selectTarget()},
@@ -183,7 +185,7 @@ export function startParasail(){
   }
   function reset(){
     input.clear();
-    flight=createParasailState();flight.glide=flight.y-ground(flight.x,flight.z);
+    flight=createWingsuitState(ground,canopyLaunch);
     frame=acc=yawView=lastAction=guardUntil=guardDelta=0;
     camera.fov=67;viewDistance=16;guidance="off";target=null;
     ribbons.reset();combos.reset();slingshot.reset();log.reset();trail.reset();trail.add(flight);
@@ -193,7 +195,7 @@ export function startParasail(){
   }
   function title(){
     panel.close();started=paused=false;audio.active(false,prefs);menu.hidden=false;instruments.hidden=true;
-    reset();equip();resize();$("startButton").focus({preventScroll:true});
+    canopyLaunch=false;reset();equip();resize();$("startButton").focus({preventScroll:true});
   }
   function begin(){
     if(logUI.open)panel.close();
@@ -202,6 +204,7 @@ export function startParasail(){
     hud(0);resize();
   }
   function restart(){reset();begin()}
+  $("canopyLaunch").onclick=()=>{canopyLaunch=true;restart()};
   function pause(page="route"){
     input.clear();paused=true;acc=0;audio.active(false,prefs);
     panel.open(page);
@@ -215,6 +218,12 @@ export function startParasail(){
     flight=advanceParasail(prev,{...controls,chainVelocity:combos.current.momentum},dt,ground);
     const t=flight.elapsed;
     if(controls.toggle||controls.jet)lastAction=t;
+    if(flight.charge===1&&prev.charge<1)notices.add("Overdrive ready · "+(input.touch?"Hold Jet":"Hold J"),2,2);
+    if(flight.burst>0&&!prev.burst){
+      notices.dismissPrompt("Overdrive ready");
+      notices.add("Overdrive",2,1.35);fx.celebrate(t);
+    }
+    if(flight.run===0&&prev.run>=60)notices.add("Low pass · "+Math.round(prev.run)+" m",1,1.5);
 
     for(const [key,label] of [["precision","Precision opening"],["ridge","Ridge runner"],["jetClimb","Rocket climb"]]){
       if(flight[key]&&!prev[key]){notices.add("✓ "+label,2);fx.celebrate(t)}
@@ -265,24 +274,35 @@ export function startParasail(){
     light.position.set(-.5,sun.value,-.8660254);
     light.color.set(midday?"#fff5de":"#ffcb98");
     light.intensity=mist?1.6:midday?2.5:3.2;
-    mark=performance.now();canopy.update(flight);sample("wing");
-    const drift=!started&&!prefs.reduced?.065*Math.sin(skyTime*.23):0;
+    mark=performance.now();canopy.update(flight);wake(flight,canopy,reduced);sample("wing");
+    const drift=started?0:.39+(prefs.reduced?0:.065*Math.sin(skyTime*.23));
     const aim=flight.yaw+(prefs.look&&!prefs.reduced&&started?-flight.bank*.15:0)+drift;
     yawView=dt&&prefs.look&&!prefs.reduced?yawView+(aim-yawView)*(1-Math.exp(-7*dt)):aim;
-    const distance=(.252+.748*flight.inflation)*Math.max(14.65,10.5/camera.aspect)+(flight.glide<130&&!prefs.reduced?2.5:0);
-    viewDistance=dt?viewDistance+(distance-viewDistance)*(1-Math.exp(-3*dt)):distance;
+    const suit=suitActive(flight),near=prefs.reduced?0:flight.near;
+    const reach=flight.inflation;
+    const wide=Math.max(14.65,10.5/camera.aspect);
+    const close=Math.max(started?3.55:4.6,2.35/camera.aspect)-.53*near;
+    const distance=close+(wide-close)*reach;
+    viewDistance=dt?viewDistance+(distance-viewDistance)*(1-Math.exp(-6*dt)):distance;
     const sin=Math.sin(yawView),cos=Math.cos(yawView);
-    const pitch=!started&&camera.aspect<.9?.5:.22;
-    const focus=THREE.MathUtils.clamp((viewDistance/Math.max(14.65,10.5/camera.aspect)-.252)/.748,0,1);
-    camera.position.set(flight.x-sin*viewDistance,flight.y+1.35+2.65*focus+1.48*(1-focus)*(1-focus)+viewDistance*pitch,flight.z+cos*viewDistance);
-    const offset=started?0:-Math.min(.475,Math.max(0,camera.aspect-1)*.68)*viewDistance;
     const portrait=!started&&camera.aspect<.9;
-    look.set(flight.x+cos*offset,flight.y+.32+3.58*focus-(portrait?viewDistance*.46:0),flight.z+sin*offset);
-    camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+10);
-    camera.lookAt(look);sky.position.copy(camera.position);
-    const speedBlend=THREE.MathUtils.smoothstep(Math.hypot(flight.horizontalSpeed,flight.vy),29,100);
-    const targetFov=67+(started&&!prefs.reduced?16*speedBlend+4*Math.min(1,flight.recoveryLift/.5):0);
-    camera.fov+=dt?(targetFov-camera.fov)*(1-Math.exp(-3*dt)):targetFov-camera.fov;
+    const offset=started?0:-Math.min(.475,Math.max(0,camera.aspect-1)*.68)*viewDistance;
+    // Follow the velocity in a dive. Keep the horizon readable when pulling up.
+    const tilt=suit?clamp(flight.pitch,-1,.42):0;
+    const elevation=started?.54-.65*tilt-.09*near:portrait?.29:.39;
+    const back=viewDistance*Math.cos(elevation)*(1-reach)+viewDistance*reach;
+    const up=(.38+viewDistance*Math.sin(elevation))*(1-reach)+(4+viewDistance*.22)*reach;
+    camera.position.set(flight.x-sin*back,flight.y+up,flight.z+cos*back);
+    camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+1.2);
+    const center=(started?.84:.69)+.32*tilt+3.05*reach-(portrait?viewDistance*.28:0);
+    look.set(flight.x+cos*offset,flight.y+center,flight.z+sin*offset);
+    camera.lookAt(look);
+    if(started&&!prefs.reduced)camera.rotateZ(flight.bank*.115*(1-reach));
+    sky.position.copy(camera.position);
+    const speedBlend=THREE.MathUtils.smoothstep(Math.hypot(flight.horizontalSpeed,flight.vy),29,137);
+    const targetFov=67+(started&&!prefs.reduced?16*speedBlend+9*near+
+      (flight.burst>0?6:0)+4*Math.min(1,flight.recoveryLift/.5):0);
+    camera.fov+=dt?(targetFov-camera.fov)*(1-Math.exp(-4*dt)):targetFov-camera.fov;
     camera.updateProjectionMatrix();
     const time=started?flight.elapsed:skyTime;
     sample("camera");
@@ -295,23 +315,28 @@ export function startParasail(){
     const f=flight,elapsed=f.elapsed,combo=combos.current;
     panel.update(f);
     const forecast=flightClearance(f,ground),lift=scanLift(f,ground);
-    const warning=elapsed<guardUntil?"Clearance guard · "+guardDelta.toFixed(1)+" m correction":
-      forecast.clearance<35?"Ridge ahead · Turn away":"";
+    const warning=elapsed<guardUntil&&f.glide<25?"Clearance guard · "+guardDelta.toFixed(1)+" m correction":
+      forecast.alertIn!==null&&forecast.alertIn<1.25?"Terrain ahead · Pull up":"";
     notices.update(dt,warning);
     instruments.classList.toggle("quiet",(elapsed-lastAction>6||Math.abs(f.bank)>.36)&&!warning&&!$("toast").textContent);
     $("vario").textContent=f.clearanceCorrection>0?"Guard active":(f.vy>=0?"↑ ":"↓ ")+Math.abs(f.vy).toFixed(1)+" m/s";
     $("jet").title=f.mode==="glide"?"Cut canopy before using the jet":"Hold to fire. Pull to climb.";
-    $("cut").title=f.mode==="glide"?"Release canopy":"Deploy new wing";
+    $("speedValue").parentElement.classList.toggle("fast",f.burst>0);
+    $("chargeValue").textContent=f.burst>0?"OVERDRIVE":f.charge>=1?"BURST READY":
+      (f.run>0?Math.round(f.run)+" m · ":"")+"Burst "+Math.floor(f.charge*100)+"%";
+    $("chargeValue").classList.toggle("ready",f.burst>0||f.charge===1);
+    $("chargeFill").style.transform="scaleX("+(f.burst>0?f.burst/1.5:f.charge)+")";
+    $("cut").title=f.mode==="glide"?"Return to wingsuit":"Deploy canopy";
     $("cut").disabled=f.mode==="opening";
-    $("cut").textContent=(f.mode==="glide"?"Cut":f.mode==="opening"?Math.round(f.inflation*100)+"%":"Open")+(handheld.matches?"":" · C");
+    $("cut").textContent=(f.mode==="glide"?"Cut":f.mode==="opening"?Math.round(f.inflation*100)+"%":"Chute")+(handheld.matches?"":" · C");
     $("jet").disabled=f.mode==="glide"||f.mode==="opening";
     $("jet").style.setProperty("--fuel",Math.round(f.energy*100)+"%");
-    $("jet").textContent=(f.lockout?"Cool":handheld.matches?"Hold Jet":"Jet · J")+" "+Math.round(f.energy*100)+"%";
+    $("jet").textContent=(f.lockout?(f.energy>=.2?"Release":"Cool"):handheld.matches?"Hold Jet":"Jet · J")+" "+Math.round(f.energy*100)+"%";
     $("boostFill").style.bottom=clamp(f.glide/12,0,98)+"%";
     $("altValue").textContent=Math.round(f.glide);
-    $("speedValue").textContent=Math.round(f.horizontalSpeed*3.6);
+    $("speedValue").textContent=Math.round(Math.hypot(f.horizontalSpeed,f.vy)*3.6);
     $("timeValue").textContent=timer(elapsed);
-    $("canopyStatus").textContent=f.mode!=="glide"?({fall:"Freefall",jet:"Thrust",opening:"Opening"})[f.mode]:f.canopyCollapse>.07?"CANOPY "+Math.round(f.canopyCollapse*100)+"% PULLED IN":"Wing "+Math.round(f.pressure*100)+"%";
+    $("canopyStatus").textContent=f.mode!=="glide"?({wingsuit:"Wingsuit",fall:"Freefall",jet:"Jetpack",opening:"Opening"})[f.mode]:f.canopyCollapse>.07?"CANOPY "+Math.round(f.canopyCollapse*100)+"% PULLED IN":"Wing "+Math.round(f.pressure*100)+"%";
     $("liftHint").textContent=lift?"Lift "+lift.label.toLowerCase()+" · "+lift.speed.toFixed(1):"No lift ahead";
     $("progressValue").textContent="×"+combo.combo;
     $("comboScore").textContent=score().toLocaleString()+" PTS";
@@ -365,7 +390,7 @@ export function startParasail(){
     expedition:expedition.snapshot(),score:score(),slingshot:slingshot.snapshot(),paused,log:log.snapshot(),
     ui:{panel:logUI.open?document.querySelector("[data-page][aria-pressed=true]")?.dataset.page:null,
       notices:notices.state(),prefs:{...prefs},time:timer(flight.elapsed),audio:audio.state,guide:guidance},
-    render:{equipment:{...worn},fov:camera.fov,discarded:canopy.castoffs.length,timingMs:{...timing},geometries:renderer.info.memory.geometries,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,frame,
+    render:{suitVisible:canopy.root.getObjectByName("Wingsuit").visible,canopyVisible:canopy.root.getObjectByName("Wing").visible,equipment:{...worn},fov:camera.fov,discarded:canopy.castoffs.length,timingMs:{...timing},geometries:renderer.info.memory.geometries,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,frame,
       visibleTiles:mountains.visible,totalTiles:mountains.total,streaks:ribbons.mesh.count},
     forecast:flightClearance(flight,ground),landmarks:[...trail.found],trackPoints:trail.points.length,
     route:{target:target?.id??null,current:combos.current.combo,total:combos.zones.length,started},
