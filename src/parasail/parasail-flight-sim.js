@@ -42,37 +42,66 @@ export function terrainHeight(x,z){
 // Rising plumes tilt downwind with altitude. Surrounding air sinks in an annulus.
 export function plume(index,y,time){
   return {x:Math.sin(index*2.8)*480+108+60*Math.sin(time*.035+index),
-    z:-820*index+120-y*.18+45*Math.cos(time*.042),radius:135+y*.056};
+    z:-820*index+120-y*.18+45*Math.cos(time*.042),radius:135+clamp(y,0,2200)*.056};
 }
 export function windAt(x,y,z,time=0){
-  const offset=Math.sin(z*.00043+time*.025)*.48+Math.cos(x*.00071-time*.018)*.28;
-  const direction=-.07+offset;
-  const speed=10.6+2.7*Math.sin(y*.0037+time*.031)+1.6*Math.cos(z*.00051);
-  const rise=clamp((terrainHeight(x+90,z)-terrainHeight(x-90,z))/180,-3,3);
-  const ridgeLift=Math.max(0,rise)*3.3;
+  const agl=Math.max(0,y-terrainHeight(x,z));
+  const upper=blend((agl-300)/1250);
+  const coupling=1-blend((agl-180)/930);
+  // Lower air follows the valley tangent and accelerates through narrows.
+  const funnel=coupling*hill((x-oldChannel(z))/730,0);
+  const tangent=-Math.atan(.704*Math.cos(.0016*z+.5)+.486*Math.cos(.0045*z));
+  const low=-.07+.48*Math.sin(z*.00043+time*.025)+.28*Math.cos(x*.00071-time*.018);
+  const high=.33+.21*Math.sin(time*.018+z*.00032);
+  const direction=low+(high-low)*upper+.38*funnel*(tangent-low);
+  const gust=.46*Math.sin(time*.43+z*.029+x*.011)+.26*Math.sin(time*1.1+z*.074-x*.036);
+  const speed=10.6+2.7*Math.sin(y*.0037+time*.031)*(1-upper)
+    +1.6*Math.cos(z*.00051)+5*upper+funnel*(1.5-.7*Math.sin(z*.0028))+gust;
+  const wx=Math.sin(direction)*speed+2.3*Math.sin(z*.0008+time*.043)*(1-upper)+gust;
+  const wz=-Math.cos(direction)*speed;
+  // Sample along the actual airflow, smoothing out small terrain features.
+  const magnitude=Math.hypot(wx,wz);
+  const dx=90*wx/magnitude,dz=90*wz/magnitude;
+  const rise=coupling?clamp((terrainHeight(x+dx,z+dz)-terrainHeight(x-dx,z-dz))/180,-1,1):0;
+  const ridgeLift=Math.max(0,rise)*magnitude*.53*coupling;
+  const downdraft=Math.max(0,-rise)*magnitude*.26*coupling;
+  const inversion=1-blend((y-1550)/650);
   const thermal=Math.max(0,Math.sin((x+230)*.0012)*Math.cos((z-430)*.00095))*
-    (2.8+1.4*Math.sin(time*.09))*Math.exp(-Math.pow((y-420)/1100,2));
-  const index=Math.round((120-z-y*.18)/820);
-  const core=plume(index,y,time);
-  const radius=Math.hypot(x-core.x,z-core.z)/core.radius;
-  const pulse=5.7+.95*Math.sin(time*.17+index);
-  const updraft=pulse*Math.exp(-radius*radius)*clamp((2200-y)/650,0,1);
-  const sink=1.2*Math.exp(-(((radius-1.64)/.44)**2));
-  const gust=.57*Math.sin(time*1.3+z*.029+x*.011);
-  const downdraft=Math.max(0,-rise)*1.2;
-  return {updraft,sink,gust,x:gust+Math.sin(direction)*speed+2.3*Math.sin(z*.0008+time*.043),
-    y:updraft-sink+ridgeLift+thermal-downdraft-.65,
-    z:-Math.cos(direction)*speed,
-    lift:updraft+ridgeLift+thermal,
-    speed,
-    slope:rise};
+    (2.8+1.4*Math.sin(time*.09))*hill((agl-420)/1100,0)*inversion;
+  // Include neighbouring columns so crossing a plume boundary is continuous.
+  const index=Math.round((120-z-y*.18+45*Math.cos(time*.042))/820);
+  let updraft=0,sink=0;
+  for(let i=index-1;inversion && i<=index+1;i++){
+    const core=plume(i,y,time);
+    const radius=Math.hypot(x-core.x,z-core.z)/core.radius;
+    updraft+=(5.7+.95*Math.sin(time*.17+i))*hill(radius,0)*inversion;
+    sink+=1.2*hill((radius-1.64)/.44,0)*inversion;
+  }
+  const lift=updraft+ridgeLift+thermal;
+  return {updraft,sink,gust,x:wx,y:lift-sink-downdraft-.65,z:wz,
+    lift,speed:magnitude,slope:rise,ridgeLift,downdraft,funnel};
 }
+import {glideEnergy,swingHarness} from "./aerodynamics.js";
 export function createParasailState(){
-  return {...equipment(),clearanceCorrection:0,protectedRise:0,verticalRate:-.2,solverVy:-.2,horizontalSpeed:18.8,pressure:1,leftBrake:0,rightBrake:0,x:0,y:500,z:180,yaw:0,bank:0,pitch:0,airspeed:20.5,
+  return {...equipment(),swayRate:0,diveHead:0,clearanceCorrection:0,protectedRise:0,verticalRate:-.2,solverVy:-.2,horizontalSpeed:18.8,pressure:1,leftBrake:0,rightBrake:0,x:0,y:500,z:180,yaw:0,bank:0,pitch:0,airspeed:20.5,
     vx:0,vy:-.2,vz:-18.8,elapsed:0,distance:0,glide:0,sway:0,wind:null,canopyCollapse:0,chainVelocity:0,recoveryLift:0};
 }
 export function advanceParasail(state,control={},dt=1/60,ground=terrainHeight){
   const d=clamp(Number(dt)||0,0,1/20);
+  // Integrate normal display rates on a shared 120 Hz grid. Sample edge
+  // inputs once, then report displacement and protection across the frame.
+  const count=Math.max(1,Math.ceil(d*120));
+  const held=control.toggle?{...control,toggle:false}:control;
+  let next=state,correction=0;
+  for(let i=0;i<count;i++){
+    next=flightStep(next,i?held:control,d/count,ground);
+    correction+=next.clearanceCorrection;
+  }
+  next.clearanceCorrection=correction;
+  next.verticalRate=d?(next.y-state.y)/d:0;
+  return next;
+}
+function flightStep(state,control,d,ground){
   const w=windAt(state.x,state.y,state.z,state.elapsed);
   const chainVelocity=Math.min(80,Math.max(0,Number(state.chainVelocity)||0,Number(control.chainVelocity)||0));
   const e=harness(state,control,w,d);
@@ -83,9 +112,8 @@ export function advanceParasail(state,control={},dt=1/60,ground=terrainHeight){
   const y=Math.max(minHeight,state.y+vy*d);
   const clearanceCorrection=Math.max(0,minHeight-(state.y+vy*d));
   const protectedRise=(state.protectedRise||0)+clearanceCorrection;
-  const verticalRate=d?(y-state.y)/d:0;
   if(e.mode==="glide"&&state.mode==="opening"&&e.drop>=35&&y-surface>=35&&y-surface<=150)e.precision=true;
-  return {...e,...vector,solverVy:vy,verticalRate,clearanceCorrection,protectedRise,horizontalSpeed:Math.hypot(vx,vz),x,y,z,vy:y===minHeight?0:vy,
+  return {...e,...vector,solverVy:vy,clearanceCorrection,protectedRise,horizontalSpeed:Math.hypot(vx,vz),x,y,z,vy:y===minHeight?0:vy,
     elapsed:state.elapsed+d,distance:state.distance+Math.hypot(vx*d,vy*d,vz*d),glide:y-surface,wind:w,chainVelocity};
 }
 function glideVector(state,control,w,d,chainVelocity){
@@ -95,33 +123,34 @@ function glideVector(state,control,w,d,chainVelocity){
   const leftBrake=line(-1),rightBrake=line(1);
   const pressure=smooth(state.pressure,clamp((state.airspeed+w.gust)/20,0,1)*(1-canopy.fraction),
     control.collapse?5:2.5,d);
-  const controlState=resolveWindRidingSteering({state,wind:w,turn:(Number(control.turn)||0)*canopy.steeringAuthority*(.48+.52*pressure),
+  const controlState=resolveWindRidingSteering({state:{...state,airspeed:state.trimSpeed??state.airspeed},wind:w,turn:(Number(control.turn)||0)*canopy.steeringAuthority*(.48+.52*pressure),
     pullBack:control.lift,flare:Boolean(control.brake),dt:d});
-  const {airspeed,yaw,bank,pitch:canopyPitch}=controlState;
+  const {airspeed,trimSpeed,diveHead,sink,zoom}=glideEnergy(state,controlState,w,d,pressure);
+  const {yaw,bank,pitch:canopyPitch}=controlState;
   // Cloud combo velocity is persistent: no timer, air drag or transition silently resets it.
-  const forwardX=Math.sin(yaw)*(airspeed+chainVelocity);
-  const forwardZ=-Math.cos(yaw)*(airspeed+chainVelocity);
   const drag=controlState.flare?2.5:1.7;
-  const targetVx=forwardX+w.x*.88;
-  const targetVz=forwardZ+w.z*.85;
-  let vx=smooth(state.vx,targetVx,drag,d);
-  let vz=smooth(state.vz,targetVz,drag,d);
-  // Preserve all earned horizontal speed while steering; only deliberate flare can slow the glide.
-  if(!controlState.flare){
-    const retained=Math.max(Math.hypot(state.vx,state.vz),Math.hypot(targetVx,targetVz));
+  const relativeX=state.vx-w.x,relativeZ=state.vz-w.z;
+  const heading=Math.atan2(relativeX,-relativeZ);
+  const delta=Math.atan2(Math.sin(yaw-heading),Math.cos(yaw-heading));
+  const course=heading+smooth(0,delta,drag*2,d);
+  const speed=smooth(Math.hypot(relativeX,relativeZ),airspeed+chainVelocity,drag,d);
+  let vx=w.x+Math.sin(course)*speed;
+  let vz=w.z-Math.cos(course)*speed;
+  // Protect carried combo momentum during unbraked turns.
+  if(chainVelocity && !controlState.flare && !controlState.pullBack){
     const resolved=Math.hypot(vx,vz);
-    if(resolved>1e-6){const factor=retained/resolved;vx*=factor;vz*=factor;}
+    const retained=Math.hypot(state.vx,state.vz);
+    if(resolved>1e-6 && resolved<retained){vx*=retained/resolved;vz*=retained/resolved;}
   }
   const collapsedTarget=controlState.verticalTarget - 2.7*(1-pressure) - 1.1*bank*bank - canopy.extraSink - Math.max(0,w.y)*.6*(1-canopy.liftFraction);
   // A successful dive recovery temporarily converts stored descent energy to climb.
   // The impulse belongs to TOA-014; base updraft and steering are unchanged.
   const recoveryLift=Math.max(0,(Number(state.recoveryLift)||0)-d);
   const recoveryAssist=recoveryLift>0?5.2*Math.min(1,recoveryLift/.55):0;
-  const vy=smooth(state.vy,clamp(collapsedTarget+recoveryAssist,-16,8),
+  const vy=smooth(state.vy,clamp(collapsedTarget+recoveryAssist+zoom-sink,-16,8),
     recoveryLift>0?2.5:canopy.fraction>.2?2.7:1.55,d);
-  const sway=smooth(state.sway,controlState.steer*.24+Math.sin(state.elapsed*1.08)*.023,2.3,d);
   return {pressure,leftBrake,rightBrake,yaw,bank,pitch:canopyPitch,airspeed,vx,vy,vz,
-    sway,pullBack:controlState.pullBack,canopyCollapse:canopy.fraction,canopyMode:canopy.mode,recoveryLift};
+    ...swingHarness(state,bank,w,d),trimSpeed,diveHead,pullBack:controlState.pullBack,canopyCollapse:canopy.fraction,canopyMode:canopy.mode,recoveryLift};
 }
 export function makeAirRoutes(){
   return Array.from({length:9},(_,i)=>{

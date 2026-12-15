@@ -1,13 +1,18 @@
+import kit from "./flight-kit.json" with {type:"json"};
 import * as THREE from "three";
 
 // Span and chord are woven independently. Bake the cloth and its stitched
 // reinforcements once so that the fine threads fall away at normal chase range.
-function ripstop(){
+function ripstop(index){
   const w=1024,h=256,data=new Uint8Array(w*h*4);
   const dyes=[[244,65,22],[255,173,38],[255,244,214],[14,40,57],[25,181,170],[163,27,21]];
+  const style=Math.floor(index/5),trim=index%5;
+  dyes[0]=[[244,65,22],[12,142,173],[221,37,69],[80,79,190],[25,159,116],[249,119,23]][style];
+  dyes[1]=[[255,173,38],[255,116,68],[255,206,75],[70,222,220],[255,236,174]][trim];
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const u=Math.abs(x+.5-w/2)/(w/2),v=y/h;
-    const sweep=v-1.32*Math.pow(u,2.2)+.30*u;
+    const sweep=v-(1.32-.08*style)*Math.pow(u,2.2-.21*style)+.30*u
+      +.035*trim*Math.sin(u*Math.PI*(style+1));
     let dye=sweep<-.28?3:sweep<-.225?4:sweep<-.18?2:sweep<.08?0:sweep<.19?5:sweep<.24?2:sweep<.78?1:0;
     if(u>.95||y<4||y>250)dye=3;
     if(u<.15&&v>.24+u*1.5&&v<.48+u*1.5)dye=2;
@@ -30,15 +35,17 @@ function ripstop(){
   map.anisotropy=4;map.needsUpdate=true;
   return map;
 }
-export function airfoil(){
+export function airfoil(index=0){
+  const {cage,name}=kit.wings[index];
   const positions=[],uv=[],colors=[],indices=[];
   // Each of the 32 pressurised cells has a rolled intake and closed tail.
   // Both skins share their trailing edge. The dark inset is a recessed baffle.
   for(let i=0;i<=160;i++){
     const a=i/80-1,edge=a*a,bulge=Math.sin(Math.PI*(i%5)/5);
-    const x=5.94*Math.sin(1.32*a)/Math.sin(1.32);
-    const arch=7.42-2.7*edge-.18*edge*edge;
-    const chord=3.38-1.92*edge,center=-.13+.64*edge;
+    const station=Math.abs(i-80)/5,base=4*Math.min(15,Math.floor(station));
+    const sample=k=>THREE.MathUtils.lerp(cage[base+k],cage[base+k+4],station-base/4)*.001;
+    const x=Math.sign(a)*sample(0),arch=sample(1);
+    const chord=sample(3)-sample(2),center=(sample(3)+sample(2))*.5;
     for(let j=0;j<24;j++){
       const upper=j<=11,t=upper?j/11:(22-j)/11;
       const v=j===23?.097:.5-.5*Math.cos(Math.PI*t);
@@ -64,16 +71,18 @@ export function airfoil(){
   geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
   geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);geo.computeVertexNormals();
-  const map=ripstop();
+  const map=ripstop(index);
   const cloth=new THREE.MeshPhongMaterial({map,emissiveMap:map,emissive:0xffebb7,vertexColors:true,
     specular:0x493e32,shininess:15,side:THREE.DoubleSide});
   cloth.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
       float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+      float transmission=smoothstep(-.4,.9,-dot(normal,normalize(mat3(viewMatrix)*vec3(.45,.8,-.35))));
+      outgoingLight+=diffuseColor.rgb*vec3(.28,.21,.12)*transmission;
       outgoingLight+=diffuseColor.rgb*vec3(.44,.32,.17)*grazing*grazing;
       #include <opaque_fragment>
     `);
   };
-  const mesh=new THREE.Mesh(geo,cloth);mesh.name="Wing";mesh.frustumCulled=false;
+  const mesh=new THREE.Mesh(geo,cloth);mesh.userData.design=name;mesh.name="Wing";mesh.frustumCulled=false;
   return mesh;
 }

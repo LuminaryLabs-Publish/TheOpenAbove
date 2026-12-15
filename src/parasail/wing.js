@@ -1,10 +1,18 @@
+import kit from "./flight-kit.json" with {type:"json"};
 import art from "./pilot.json" with {type:"json"};
 import {windAt,terrainHeight} from "./parasail-flight-sim.js";
 import * as THREE from "three";
 import {airfoil} from "./airfoil.js";
 
-export function createCanopyRider(){
+export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.location?.search).get("kit")),wingId,initialSerial=0){
+  const id=Number.isSafeInteger(seed)?Math.abs(seed):0;
+  const pilot=kit.pilots[Math.floor(id/5)%8],fit=pilot.fit[id%5]*.001;
   const palette=art.palette.map(hex=>new THREE.Color("#"+hex));
+  palette[3].set(["#ff7720","#12b4bb","#fc4249","#8680fe","#22b980","#f58d10","#427edb","#d84886"][Math.floor(id/5)%8]);
+  palette[4].set(["#ffbd39","#fff1c3","#f6d342","#68e6fa","#ff9360"][id%5]);
+  palette[11].set(["#094661","#7d2338","#14558b","#463079","#126059"][id%5]);
+  palette[5].set(["#fff3de","#ffae45","#d4ebff","#66dfdd","#ff7866"][id%5]);
+  palette[1].set(["#2a3c54","#602d42","#254e75","#403969","#244a40"][id%5]);
   const root=new THREE.Group(),rider=new THREE.Group();
   root.add(rider);rider.scale.setScalar(1.2);
   const shell=new THREE.MeshPhongMaterial({vertexColors:true,specular:0x536078,shininess:21});
@@ -26,14 +34,23 @@ export function createCanopyRider(){
   function part(name){
     const {vertices,faces,colors,origin}=art.parts[name];
     const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices.map(x=>x*.0001),3));
-    geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors.flatMap(i=>palette[i].toArray()),3));
-    geometry.setIndex(faces);geometry.computeVertexNormals();
+    const extra=name==="Pilot"?pilot.mesh:null;
+    const xyz=vertices.map(x=>x*.0001),paint=colors.flatMap(i=>palette[i].toArray());
+    const indices=faces.slice();
+    if(extra){
+      indices.push(...extra.f.map(i=>i+xyz.length/3));
+      xyz.push(...extra.v.map(x=>x*.001));
+      paint.push(...extra.c.flatMap(i=>palette[i].toArray()));
+    }
+    geometry.setAttribute("position",new THREE.Float32BufferAttribute(xyz,3));
+    geometry.setAttribute("color",new THREE.Float32BufferAttribute(paint,3));
+    geometry.setIndex(indices);geometry.computeVertexNormals();
     const mesh=new THREE.Mesh(geometry,shell);
     mesh.position.fromArray(origin);mesh.name=name;
     return mesh;
   }
-  let wing=airfoil();
+  rider.scale.x*=fit;rider.userData.design=pilot.name;
+  let wing=airfoil(wingId??id%30);
   root.add(wing);
   const arms=["L","R"].map(s=>part("Arm"+s));
   const legs=["L","R"].map(s=>part("Leg"+s).add(part("Shin"+s)));
@@ -58,10 +75,17 @@ export function createCanopyRider(){
 
   const lines=new THREE.BufferAttribute(new Float32Array(2*8*6),3);
   line.setAttribute("position",lines);
-  const rig=new THREE.LineSegments(line,new THREE.LineBasicMaterial({color:"#324654",transparent:true,opacity:.63}));
+  const yarn=[];
+  for(let i=0;i<16;i++){
+    const tint=new THREE.Color(i%8>=6?0xf55519:i%8<3?0x124f62:0x273143);
+    yarn.push(...tint.toArray(),...tint.toArray());
+  }
+  line.setAttribute("color",new THREE.Float32BufferAttribute(yarn,3));
+  const rig=new THREE.LineSegments(line,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.78}));
   rig.frustumCulled=false;
   root.add(rig);
   const anchor=new THREE.Vector3(),tip=new THREE.Vector3();
+  let gust=0;
   function deform(x,y,z,state){
     const fold=state.canopyCollapse;
     const edge=Math.min(1,Math.abs(x)/5.8);
@@ -69,14 +93,16 @@ export function createCanopyRider(){
     const brake=THREE.MathUtils.lerp(state.leftBrake,state.rightBrake,mix);
     const loaded=state.pressure*(1-.8*fold);
     const camber=Math.max(0,z+.16);
-    return tip.set(x*(1-.62*fold),y-2*fold-edge*edge*(1-loaded)*1.6
+    const ripple=Math.sin(state.elapsed*7.4+x*2.1-z*1.4);
+    const twist=edge*(gust*ripple+.12*brake);
+    return tip.set(x*(1-.62*fold)-Math.sign(x)*twist*.35,y-2*fold-twist*camber-edge*edge*(1-loaded)*1.6
       -brake*camber*.62+Math.sin(state.elapsed*6+2*x)*.09*(1.08-loaded),
       z+state.pitch*(y-4)+fold*Math.sin(x*3)*.31+
       (.022+.1*(1-loaded))*camber*Math.sin(state.elapsed*11+x*5-z*3));
   }
   // Recycle the oldest cloth only after two further releases.
   const castoffs=[],pool=[wing];
-  let serial=0,then=0,frame=0;
+  let serial=initialSerial,then=0,frame=0;
   function equipment(state){
     const dt=Math.max(0,state.elapsed-then);then=state.elapsed;
     if(state.serial<serial){
@@ -143,6 +169,7 @@ export function createCanopyRider(){
       pose(leg,(free?-.09:powered?.08:1.2*reach)+.09*sign*drift+.19*state.pitch,sign*.05,sign*(free?.34:powered?.19:.1));
       leg.children[0].rotation.x=(free?-.65:powered?-.18:-.83*reach)+.09*sign*drift;
     }
+    gust=.024+.085*(1-state.pressure)+.012*Math.min(6,Math.abs(state.wind?.updraft??0));
     const span=THREE.MathUtils.smoothstep(reach,.22,1),height=THREE.MathUtils.smoothstep(reach,0,.63);
     if(wing.visible)for(let i=0;i<rest.length;i+=3){
       deform(rest[i],rest[i+1],rest[i+2],state);
@@ -166,7 +193,7 @@ export function createCanopyRider(){
       for(let k=0;k<8;k++){
         const control=k>=6;
         if(control)anchor.set(-sign*.06,.61,-.16).applyMatrix4(arm.matrix);
-        else anchor.set(sign*.242,.82,.065);
+        else anchor.set(sign*.242,.977,.065);
         anchor.applyMatrix4(rider.matrix);
         const v=(80+sign*[5,15,25,40,55,75,35,65][k])*24+(control?11:18);
         tip.fromBufferAttribute(fabric,v);
@@ -176,5 +203,11 @@ export function createCanopyRider(){
     }
     lines.needsUpdate=true;
   }
-  return {root,update,castoffs,dispose(){wing.material.map.dispose();for(const m of pool){m.geometry.dispose();m.material.dispose()}}};
+  return {root,update,castoffs,dispose(){
+    root.removeFromParent();
+    wing.material.map.dispose();
+    for(const m of pool){m.removeFromParent();m.geometry.dispose();m.material.dispose()}
+    root.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
+    castoffs.length=0;
+  }};
 }

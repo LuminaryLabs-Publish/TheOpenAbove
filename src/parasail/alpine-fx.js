@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import summit from "./massif.json" with {type:"json"};
-import {plume} from "./parasail-flight-sim.js";
+import {windAt,plume} from "./parasail-flight-sim.js";
 
 // The high range is a distant matte, beyond the terrain paging boundary.
 export function atmosphere(scene){
@@ -36,7 +36,9 @@ export function atmosphere(scene){
   sparks.frustumCulled=false;
   const gold=new THREE.Color("#ffbe52"),white=new THREE.Color("#fff9d6"),blue=new THREE.Color("#6efafa");
   scene.add(peaks,sparks);
-  let burst=-10;
+  const axis=new THREE.Vector3(0,1,0),velocity=new THREE.Vector3();
+  const columns=new Map();
+  let burst=-10,previous=0;
   function update(f,reduced,mist,inside){
     peaks.position.set(f.x,0,f.z);peaks.visible=!mist;
     if(!mist){
@@ -58,15 +60,34 @@ export function atmosphere(scene){
     const t=f.elapsed;
     for(let j=-1;j<=1;j++){
       const id=Math.round((120-f.z-f.y*.18)/820)+j,core=plume(id,f.y,t);
+      const w=windAt(core.x,f.y,core.z,t);
+      const dt=Math.max(0,t-previous);
+      let column=columns.get(id);
+      if(!column||t<previous){
+        column={height:0,dx:0,dz:0};
+        columns.set(id,column);
+      }
+      // Integrate wind through a short-lived spiral around the thermal.
+      column.height+=w.y*dt;
+      const mix=1-Math.exp(-dt*.65);
+      column.dx+=(w.x-column.dx)*mix;
+      column.dz+=(w.z-column.dz)*mix;
       for(let i=0;i<100;i++){
-        const y=((i*43.77+17*t)%660)-330;
-        const a=.021*y+i*3.142+.48*t,r=core.radius*(.55+.07*Math.sin(i*4));
-        dummy.rotation.set(.98,-a,0,"YXZ");
-        const x=core.x+r*Math.cos(a),z=core.z+r*Math.sin(a)-.18*y;
-        const fade=THREE.MathUtils.smoothstep(Math.hypot(f.x-x,y,f.z-z),10,120);
-        put(x,f.y+y,z,.57*fade,3+4*fade,.52*fade,i%6?gold:white);
+        const u=(i*.618034+t/14)%1,age=u*14;
+        const y=THREE.MathUtils.euclideanModulo(i*43.77+column.height-f.y,660)-330;
+        const a=i*2.4+.155*t,r=core.radius*(.36+.07*Math.sin(i*4));
+        const x=core.x+r*Math.cos(a)+column.dx*(age-7);
+        const z=core.z+r*Math.sin(a)-.18*y+column.dz*(age-7);
+        velocity.set(column.dx-.155*r*Math.sin(a),w.y,column.dz+.155*r*Math.cos(a));
+        dummy.quaternion.setFromUnitVectors(axis,velocity.normalize());
+        const fade=THREE.MathUtils.smoothstep(Math.hypot(f.x-x,y,f.z-z),10,120)
+          *(1-THREE.MathUtils.smoothstep(Math.abs(y),245,330))*Math.sin(Math.PI*u)
+          *THREE.MathUtils.smoothstep(w.updraft,0,3);
+        put(x,f.y+y,z,.45*fade,5*fade,.42*fade,i%6?gold:white);
       }
     }
+    previous=t;
+    for(const id of columns.keys())if(Math.abs(id-Math.round((120-f.z-f.y*.18)/820))>1)columns.delete(id);
     const age=t-burst;
     if(age>=0&&age<1.7)for(let i=0;i<110;i++){
       const a=i*2.4,r=(.7+age*7)*(1+.25*Math.cos(i));

@@ -5,14 +5,15 @@ import kit from "./station-kit.json" with { type: "json" };
 
 const tones=kit.palette.map(hex=>new THREE.Color(hex));
 const shapes=new Map();
-function shape(piece) {
+export function shape(piece,source=kit) {
   if(shapes.has(piece)) return shapes.get(piece);
-  const [points,faces]=kit[piece];
+  const [points,faces]=source[piece];
+  const palette=source===kit?tones:source.palette.map(hex=>new THREE.Color(hex));
   const positions=new Float32Array(faces.length/4*9);
   const colors=new Float32Array(positions.length);
   let output=0;
   for(let i=0;i<faces.length;i+=4) {
-    const tone=tones[faces[i]];
+    const tone=palette[faces[i]];
     for(let j=1;j<=3;j++){
       const v=3*faces[i+j];
       tone.toArray(colors,output);

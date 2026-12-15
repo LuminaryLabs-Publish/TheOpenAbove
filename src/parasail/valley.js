@@ -1,8 +1,10 @@
+import {natureGeometry,foliage} from './nature.js';
+import {createSettlements} from './settlement.js';
 import * as THREE from "three";
 import {createStation,createPylon} from "./station-kit.js";
 import {prepareBoxFrustum} from "nexusengine/domains/render/visibility";
 import {ridgeField} from "./ridge-field.js";
-import {terrainHeight,riverX,riverLevel,plume} from "./parasail-flight-sim.js";
+import {windAt,terrainHeight,riverX,riverLevel,plume} from "./parasail-flight-sim.js";
 
 const clamp=x=>Math.min(1,Math.max(0,x));
 const hash=(x,z)=>{const r=Math.sin(x*127.1+z*311.7)*43758.5453;return r-Math.floor(r)};
@@ -112,6 +114,9 @@ function stream(scene,grain,lighting){
       diffuseColor.rgb*=.9+.08*strand+.05*riffle;
       float spec=pow(max(0.,dot(view,reflect(-ray,up))),48.)*weatherLight.y;
       diffuseColor.rgb+=vec3(.84,.68,.44)*spec*smoothstep(-.28,.84,riffle);
+      float wave=sin(.51*current+.13*q.y+eddy*2.+strand);
+      float foam=smoothstep(.58,1.,wave*.55+riffle*.41+strand*.32)*smoothstep(43.,81.,margin);
+      diffuseColor.rgb+=vec3(.34,.47,.45)*foam;
       float gravel=smoothstep(83.,109.,margin+9.*eddy+11.*ripple);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.079,.074)*(.91+.68*ripple+.22*eddy),gravel);
       diffuseColor.rgb+=vec3(.23,.32,.315)*gravel*smoothstep(.4,.9,ripple+strand);
@@ -175,7 +180,9 @@ export function createMountains(scene){
       float debris=max(ledge,alpine*.68);
       diffuseColor.rgb*=1.+detail*(.12*stone+.1*strata+.08*grit-.36*ledge);
       diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.79,.85)*(1.+.18*stone+.14*bedding+.16*strata),debris);
-      float snow=smoothstep(850.,970.,terrainPoint.y+bands*110.+stone*65.-ledge*268.);
+      float seam=smoothstep(.73,.99,bedding)*smoothstep(.04,.43,ledge+.19*stone);
+      diffuseColor.rgb*=1.-.29*seam;
+      float snow=smoothstep(785.,940.,terrainPoint.y+cliff.z*86.+bands*110.+stone*65.-ledge*268.);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.85,.93)*(1.+.16*stone),snow*.91);
       float grass=texture2D(grain,p/3180.).r;
       diffuseColor.rgb*=mix(vec3(.68,.79,.73),vec3(1.14,1.04,.91),grass);
@@ -232,7 +239,7 @@ export function createMountains(scene){
   }
   const get=(x,z)=>chunks.get(key(Math.floor(x/span),Math.ceil((z-2400)/depth)));
   const surface=(x,z)=>get(x,z)?.field.surface(x,z)??terrainHeight(x,z);
-  const ground=(x,z)=>Math.max(terrainHeight(x,z),surface(x,z),waterAt(x,z),cable.limit(x,z));
+  const ground=(x,z)=>Math.max(terrainHeight(x,z),surface(x,z),waterAt(x,z),cable.limit(x,z),towns.limit(x,z));
   const pending=[];
   function center(x,z,initial=false){
     const a=Math.floor(x/span),b=Math.ceil((z-2400)/depth);
@@ -251,11 +258,14 @@ export function createMountains(scene){
   }
   center(0,180,true);
   const cable=station(scene,surface);
+  const towns=createSettlements(scene,surface);
   const water=stream(scene,grain,lighting);
   // Scatter low, partly submerged talus fans using the actual contact field.
-  const stones=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
-    new THREE.MeshLambertMaterial({flatShading:true}),384);
-  stones.count=0;
+  const stoneMaterial=new THREE.MeshLambertMaterial({flatShading:true});
+  const talus=["granite","slate","schist","erratic"].map((name,i)=>{
+    const batch=new THREE.InstancedMesh(natureGeometry(name,i),stoneMaterial,96);
+    batch.count=0;scene.add(batch);return batch;
+  });
   const rock=new THREE.Object3D(),slate=new THREE.Color("#4c4747"),chalk=new THREE.Color("#b3a897");
   for(let i=0;i<64;i++){
     const center=1470-hash(i,86)*7400,side=i%2?1:-1;
@@ -263,13 +273,16 @@ export function createMountains(scene){
       const k=i*6+j,z=center+hash(k,31)*87;
       const x=riverX(z)+side*(83+hash(k,29)*48);
       const scale=2+hash(k,38)*6;
-      rock.position.set(x,Math.max(surface(x,z),riverLevel(z)-scale*.24),z);
+      const bed=surface(x,z);
+      if(bed+scale*.27<riverLevel(z)||towns.contains(x,z))continue;
+      const stones=talus[k%4];
+      rock.position.set(x,bed-scale*.06,z);
       rock.scale.set(scale*.9,scale*.48,scale*1.26);rock.rotation.set(.15,hash(k,23)*6,.21);
-      rock.updateMatrix();stones.setMatrixAt(k,rock.matrix);
-      stones.setColorAt(k,slate.clone().lerp(chalk,hash(k,41)**2));stones.count++;
+      rock.updateMatrix();stones.setMatrixAt(stones.count,rock.matrix);
+      stones.setColorAt(stones.count,slate.clone().lerp(chalk,hash(k,41)**2));stones.count++;
     }
   }
-  scene.add(stones);
+
   // Interlocked skirts with a sunlit crown, dark undergrowth and buried roots.
   const needles=[],hue=[];
   for(let tier=0;tier<3;tier++){
@@ -295,25 +308,27 @@ export function createMountains(scene){
   distantPine.setAttribute('position',new THREE.Float32BufferAttribute(conical,3));
   distantPine.setAttribute('color',new THREE.Float32BufferAttribute(hue.slice(0,45),3));
   distantPine.computeVertexNormals();
-  const pineMaterial=new THREE.MeshLambertMaterial({vertexColors:true});
-  const groves=Array.from({length:9},()=>{
-    const trees=new THREE.InstancedMesh(pine,pineMaterial,1600);trees.count=0;scene.add(trees);return trees;
+  const {material:pineMaterial,wind}=foliage(clock);
+  const crowns=["spruce","silverFir","mountainPine","hemlock","dwarfFir"].map((name,i)=>natureGeometry(name,i,true));
+  const groves=Array.from({length:27},(_,i)=>{
+    const trees=new THREE.InstancedMesh(distantPine,pineMaterial,700);
+    trees.count=0;trees.name="Grove "+i;scene.add(trees);return trees;
   });
   const cedar=new THREE.Color("#16443c"),fir=new THREE.Color("#547d51"),larch=new THREE.Color("#cf9434");
   const trunk=new THREE.Object3D();
   let count=0;
   for(let i=0;i<32000&&count<7000;i++){
     const x=(hash(i,2)-.5)*3850,z=1780-hash(i,4)*8550,h=surface(x,z);
-    const grade=Math.abs(surface(x+13,z)-h)/13;
-    if(Math.hypot(x+553,z+1350)<42||h>690||h<waterAt(x,z)+4||grade>.68||Math.sin(x*.019)*Math.cos(z*.016)+.35*Math.cos(.049*x+.018*z)<.37)continue;
+    const grade=Math.hypot(surface(x+13,z)-h,surface(x,z+13)-h)/13;
+    if(towns.contains(x,z)||Math.hypot(x+553,z+1350)<42||h>610+95*Math.sin(.007*x+.009*z)||h<waterAt(x,z)+4||grade>.68||Math.sin(x*.019)*Math.cos(z*.016)+.35*Math.cos(.049*x+.018*z)<.23+.22*hash(i,54))continue;
     const height=7+hash(i,5)*17;
     const breadth=height*(.18+.19*hash(i,17));
     trunk.rotation.set(.065*(hash(i,13)-.5),hash(i,16)*6.28,.13*(hash(i,6)-.5));
     trunk.position.set(x,h+height*.25,z);trunk.scale.set(breadth,height,breadth*.91);trunk.updateMatrix();
-    const trees=groves[Math.floor((1780-z)/950)];
-    if(trees.count>=1600)continue;
+    const trees=groves[3*Math.floor((1780-z)/950)+Math.floor((x+1925)*3/3850)];
+    if(trees.count>=700)continue;
     trees.setMatrixAt(trees.count,trunk.matrix);
-    trees.setColorAt(trees.count++,(hash(i,8)>.89?larch:hash(i,91)>.57?fir:cedar).clone().multiplyScalar(.76+hash(i,7)*.99));count++;
+    trees.setColorAt(trees.count++,(hash(i,8)>.94+.16*Math.cos(x*.012+z*.008)?larch:hash(i,91)>.57?fir:cedar).clone().multiplyScalar(.76+hash(i,7)*.99));count++;
     const u=(x+2048)/4,v=(z+6992)*2048/9024;
     for(let j=-2;j<8;j++)for(let k=-2;k<9;k++){
       const along=(k*.8+j*.6)/height,across=(k*.6-j*.8)/height;
@@ -325,13 +340,18 @@ export function createMountains(scene){
   shadeMap.needsUpdate=true;
   function update(camera,state,time,lowEffects,solarSlope=.26,clear=1){
     lighting.value.set(solarSlope,clear);
-    stones.visible=!lowEffects;
+    towns.update(camera,state.elapsed??time);
+    // Vegetation follows surface wind, even when the pilot enters upper air.
+    const surfaceFlow=windAt(state.x,terrainHeight(state.x,state.z)+12,state.z,time);
+    wind.value.set(surfaceFlow.x,surfaceFlow.z);
+    for(const batch of talus)batch.visible=!lowEffects;
     for(let i=0;i<groves.length;i++){
-      const distance=Math.abs(state.z-(1305-i*950)), grove=groves[i];
+      const distance=Math.hypot(state.z-(1305-Math.floor(i/3)*950),state.x-(i%3-1)*3850/3), grove=groves[i];
       grove.visible=distance<(lowEffects?2300:4500);
       const transition=lowEffects?1400:2250;
       if(distance>transition+120)grove.geometry=distantPine;
       if(distance<transition-120)grove.geometry=pine;
+      if(!lowEffects&&distance<1050)grove.geometry=crowns[i%5];
     }
     center(state.x,state.z);
     for(let i=0;i<2&&pending.length;i++)tile(...pending.shift());

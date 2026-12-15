@@ -1,3 +1,5 @@
+import kit from "./flight-kit.json" with {type:"json"};
+import {airflow,coach} from "./navigation.js";
 import {drawMap,illustrate,nameOf} from "./journal.js";
 import {windAt} from "./parasail-flight-sim.js";
 const $=id=>document.getElementById(id);
@@ -5,24 +7,31 @@ export const timer=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padSt
 export const gainLabel=(applied,total)=>"+"+Number(applied.toFixed(2))+" m/s"+(total>=80?" · cap":"");
 
 export function flightPanel({zones,trail,expedition,destinationChanged,preferencesChanged,read}){
-  const prefs={mute:false,wind:.48,fabric:.42,harness:.35,vario:.27,music:0,
+  const query=Number(new URLSearchParams(location.search).get("kit"));
+  const seed=Number.isSafeInteger(query)?Math.abs(query):0;
+  const wings=kit.wings.filter((_,i)=>i%5===0).map(w=>w.name.slice(0,-1));
+  const pilots=kit.pilots.map(p=>p.name);
+  const trims=["Amber","Coral","Gold","Lagoon","Lemon"];
+  const prefs={wing:wings[Math.floor(seed/5)%6],pilot:pilots[Math.floor(seed/5)%8],trim:trims[seed%5],mute:false,wind:.48,fabric:.42,harness:.35,vario:.27,music:0,
     reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,low:false,contrast:false,
-    size:1,opacity:.8,key:46,look:true,weather:"Dawn",hud:true,touch:false};
+    size:1,opacity:.8,key:46,look:true,weather:"Dawn",hud:true,touch:false,tips:true};
   const target=$("destination"),panel=$("log");
   function options(){
     const rows=[
+      ["wing","Wing",wings],["pilot","Pilot kit",pilots],["trim","Trim",trims],
       ["mute","Mute all audio"],["wind","Wind",0,1,.05],["fabric","Canopy",0,1,.05],
       ["harness","Harness",0,1,.05],["vario","Climb tone",0,1,.05],["music","Music",0,1,.05],
       ["size","Instrument size",.9,1.3,.1],["opacity","Panel opacity",.7,1,.05],
       ["key","Touch size",44,58,2],["touch","Always show touch controls"],
       ["contrast","High contrast"],["reduced","Reduce motion"],["low","Reduce effects"],
-      ["hud","Show instruments"],["look","Look into turns"],["weather","Light & mist",["Dawn","Midday","Mist"]]
+      ["tips","Show flying tips"],["hud","Show instruments"],["look","Look into turns"],["weather","Light & mist",["Dawn","Midday","Mist"]]
     ];
     for(const [key,label,min,max,step] of rows){
       const row=document.createElement("label");row.textContent=label;
       const input=document.createElement(Array.isArray(min)?"select":"input");input.id="option-"+key;
       if(Array.isArray(min)){
         for(const mode of min)input.add(new Option(mode,mode));
+        input.value=prefs[key];
       }else if(min!==undefined)Object.assign(input,{type:"range",min,max,step,value:prefs[key]});
       else Object.assign(input,{type:"checkbox",checked:prefs[key]});
       input.oninput=()=>{
@@ -84,7 +93,10 @@ export function flightPanel({zones,trail,expedition,destinationChanged,preferenc
       };
       return choice;
     }));
-    drawMap($("map"),trail,flight,zones,plan,next);
+    drawMap($("map"),trail,flight,zones,plan,next,id=>{
+      destinationChanged(id);
+      choices();
+    });
   }
   target.onchange=()=>{destinationChanged(target.value);choices()};
   function open(page){
@@ -118,7 +130,22 @@ export function flightPanel({zones,trail,expedition,destinationChanged,preferenc
     $("scroll").scrollTop=0;
   }
   for(const btn of document.querySelectorAll("[data-page]"))btn.onclick=()=>open(btn.dataset.page);
-  return {prefs,open,close(){panel.close()}};
+  const mobile=matchMedia("(max-width:760px),(pointer:coarse)");
+  function update(f){
+    const wind=f.wind??windAt(f.x,f.y,f.z,f.elapsed);
+    const {angle,speed,heading}=airflow(wind,f.yaw);
+    $("drift").style.transform="rotate("+angle+"rad)";
+    $("windSpeed").textContent=speed.toFixed(1)+" m/s · "+String(heading).padStart(3,"0")+"°";
+    $("wind").title="Wind drift and speed · Pilot heading · Lift ahead in m/s";
+    const tip=prefs.tips?coach(f,prefs.touch||mobile.matches):"";
+    if($("coach").textContent!==tip)$("coach").textContent=tip;
+    $("coach").hidden=!tip;
+  }
+  function equipment(){
+    const trim=trims.indexOf(prefs.trim);
+    return {wing:wings.indexOf(prefs.wing)*5+trim,pilot:pilots.indexOf(prefs.pilot)*5+trim};
+  }
+  return {prefs,open,update,equipment,close(){panel.close()}};
 }
 
 // A ridge warning temporarily owns the same footprint as all lesser messages.

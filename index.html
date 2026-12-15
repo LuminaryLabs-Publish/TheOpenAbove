@@ -17,7 +17,7 @@
 <div class="hero">
 <div class="kicker"><svg aria-hidden="true"><use href="#crest"/></svg>ALPINE JOURNAL <b>/</b> 01</div>
 <h1>The Open<br><span>Above</span></h1>
-<p>Follow the river or turn for the pass.<br>Let rising air carry you.</p>
+<p>Ride the rising air above Glass River.<br>Skim clouds to build speed.</p>
 <button class="primary" id="startButton" aria-label="BEGIN FLIGHT">Begin flight <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><path d="M4 20 20 4M5 4h15v15" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
 <div class="links"><button id="learn">How to fly</button><button id="tune">Settings</button></div>
 </div>
@@ -33,8 +33,9 @@
  <div id="actions"><button id="soundButton" aria-label="Mute flight audio" title="Mute flight audio">♪</button><button id="logButton" aria-label="Flight log">Flight log <kbd>P</kbd></button></div>
  <div id="gear"><button id="cut" aria-keyshortcuts="C">Cut · C</button><button id="jet" data-control="jet" aria-keyshortcuts="J">Jet · J</button></div>
  <aside class="glass" id="score"><strong id="progressValue"></strong> <span id="comboScore"></span><div id="distance"></div></aside>
- <aside id="wind" class="glass"><b id="liftHint"></b><div id="canopyStatus"></div></aside>
+ <aside id="wind" class="glass"><div id="airflow"><span id="drift">↑</span><span id="windSpeed"></span></div><b id="liftHint"></b><div id="canopyStatus"></div></aside>
  <div id="guide" hidden><span id="direction" aria-hidden="true">↑</span><span id="gateDistance"></span></div>
+ <div id="coach" class="glass" hidden></div>
  <div id="toast" hidden role="status" aria-live="polite"></div>
  <time id="timeValue" hidden></time>
  <div class="mobile-controls" aria-label="Flight controls">
@@ -52,7 +53,7 @@
    <section id="route">
     <div class="columns">
      <figure><canvas id="map" width="620" height="720" aria-label="Elevation contours with numbered cloud locations and a white track of your flight"></canvas>
-      <figcaption>White trail · Orange destination · North ↑</figcaption>
+      <figcaption>Tap a cloud number to navigate · North ↑</figcaption>
      </figure>
      <div class="planner">
       <label for="destination">Compass</label><select id="destination"></select>
@@ -68,12 +69,12 @@
    <section id="book" hidden>
     <h3 id="summary">Your flight</h3><p id="records"></p><p id="ledger"></p>
     <h3>Flight challenges</h3><p id="skills"></p>
-    <div id="stamps"></div><p id="achieved"></p><h3>Landmarks</h3><div id="discoveries"></div>
+    <h3 id="stampCount"></h3><div id="stamps"></div><p id="achieved"></p><h3>Landmarks</h3><div id="discoveries"></div>
     <p>Free flight continues after the last cloud. Your log lasts for this flight only. Restart or return to the title to clear it.</p>
    </section>
    <section id="help" hidden>
     <h3>Read the mountain</h3>
-    <p>Turn left for the red cable station and Sun Pass, or right to follow Glass River. Birds circle in rising air. Orange ribbons rise and blue ribbons sink.</p>
+    <p>Turn left for the red cable station and Sun Pass, or right to follow Glass River. The wind arrow shows which way the air carries you relative to your wing. Aim it straight up for a tailwind. Birds circle in rising air. Orange ribbons rise and blue ribbons sink.</p>
     <dl>
      <dt>C · Cut / Open</dt><dd>Release the wing to freefall. Press again for a fresh canopy. Allow 1.65 seconds for inflation.</dd>
      <dt>J · Jet</dt><dd>After release, hold to fly for four seconds. Steer and pull to climb or pitch to accelerate. Glide to recharge. After depletion, release and wait for 20%.</dd>

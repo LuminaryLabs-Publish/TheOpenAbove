@@ -1,10 +1,11 @@
+import {airflow} from "./navigation.js";
 // Optional flight accomplishments. They never modify score, lift or momentum.
 export function createFlightLog(){
   let record;
   const pending=[];
   function reset(){
     pending.length=0;
-    record={climb:0,bestClimb:0,peakSpeed:0,nearRidge:0,bestRidge:0,stamps:[]};
+    record={tailTime:0,bestTail:0,climb:0,bestClimb:0,peakSpeed:0,nearRidge:0,bestRidge:0,stamps:[]};
   }
   reset();
   function observe(flight,combo,recoveries,dt){
@@ -19,6 +20,10 @@ export function createFlightLog(){
     if(recoveries>0)award("Slingshot");
     if(r.nearRidge>=5)award("Ridge glide");
     if(f.distance>=5000)award("Cross country");
+    const surfing=f.mode==="glide"&&f.wind&&airflow(f.wind,f.yaw).tail>=3&&!f.clearanceCorrection;
+    r.tailTime=surfing?r.tailTime+dt:0;
+    r.bestTail=Math.max(r.bestTail,r.tailTime);
+    if(r.tailTime>=8-1e-8)award("Tailwind");
     return pending.shift()??null;
   }
   function award(name){

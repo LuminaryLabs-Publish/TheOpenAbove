@@ -7,13 +7,15 @@ const badges=[
   ["Thermal climb","Gain 10 m in one climb","M22 55Q60 73 61 50T23 37Q8 37 26 44T57 34M40 55V17M32 26l8-9 8 9"],
   ["Slingshot","Recover a deep dive","M18 28Q44 95 58 23M46 32l12-11 4 16M22 21l4 10M15 38l5 9"],
   ["Ridge glide","5 s at 20–100 m clearance","M12 56 31 30l7 10 12-21 18 37ZM25 39l8 2 3-4M42 34l8-2 7 4M20 63h40"],
+  ["Tailwind","Glide 8 s with ≥3 m/s of tailwind","M19 31h26a7 7 0 1 0-7-7M15 40h41a6 6 0 1 0-6-6M23 49h19a6 6 0 1 1-6 6"],
   ["Cross country","Fly 5 km","M40 12v8M12 40h8M60 40h8M40 60v8M26 54l8-20 20-8-8 20ZM34 34l12 12"]
 ];
 export function illustrate(book,found){
   const el=document.getElementById("stamps");
+  document.getElementById("stampCount").textContent="Stamps · "+book.stamps.length+"/"+badges.length;
   el.innerHTML=badges.map(([title,hint,path])=>{
     const won=book.stamps.includes(title);
-    return '<article class="'+(won?'won':'')+'"><svg aria-hidden="true" viewBox="0 0 80 80" stroke="currentColor" stroke-width="2.4" fill="none"><circle cx="40" cy="40" r="37"/><circle cx="40" cy="40" r="33" stroke-width="1" stroke-dasharray="2 3"/><path d="'+path+'" stroke-linejoin="round" stroke-linecap="round"/></svg><b>'+(won?'✓ ':'')+title+'</b><small>'+hint+'</small></article>';
+    return '<article class="'+(won?'won':'')+'"><svg aria-hidden="true" viewBox="0 0 80 80" stroke="currentColor" stroke-width="2.4" fill="none"><circle cx="40" cy="40" r="37"/><circle cx="40" cy="40" r="33" stroke-width="1" stroke-dasharray="2 3"/><path d="'+path+'" stroke-linejoin="round" stroke-linecap="round"/></svg><b>'+(won?'✓ ':'')+title+'</b><small>' +hint+(title==='Tailwind'?' · Best '+book.bestTail.toFixed(1)+' s':'')+'</small></article>';
   }).join("");
   document.getElementById("discoveries").innerHTML=landmarks.map(l=>'<div><b>'+(found.has(l.name)?'✓ ':'')+l.name+'</b><span>'+l.hint+'</span></div>').join("");
 }
@@ -35,7 +37,7 @@ export function trailBook(){
   };
 }
 let contourKey="",contours;
-export function drawMap(canvas,trail,f,zones,plan,target){
+export function drawMap(canvas,trail,f,zones,plan,target,navigate){
   const c=canvas.getContext("2d"),W=620,H=720;
   const pts=[...trail.points,f];
   const left=Math.min(-2000,...pts.map(p=>p.x)),right=Math.max(2000,...pts.map(p=>p.x));
@@ -43,6 +45,18 @@ export function drawMap(canvas,trail,f,zones,plan,target){
   const scale=Math.min((W-56)/(right-left),(H-64)/(bottom-top));
   const cx=(left+right)/2,cz=(top+bottom)/2;
   const X=x=>W/2+(x-cx)*scale,Y=z=>H/2+(z-cz)*scale;
+  canvas.onclick=event=>{
+    // Account for object-fit:contain on narrow and landscape maps.
+    const rect=canvas.getBoundingClientRect(),ratio=Math.min(rect.width/W,rect.height/H);
+    const x=(event.clientX-rect.left-rect.width/2)/ratio+W/2;
+    const y=(event.clientY-rect.top-rect.height/2)/ratio+H/2;
+    let best=Math.max(18,14/ratio),id;
+    for(const z of zones){
+      const d=Math.hypot(X(z.x)-x,Y(z.z)-y);
+      if(d<best){best=d;id=z.id}
+    }
+    if(id&&!plan.visited.includes(id))navigate?.(id);
+  };
   const key=[cx,cz,scale].join(",");
   if(contourKey!==key){
   const contour=document.createElement("canvas");

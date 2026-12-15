@@ -40,3 +40,22 @@ export function ballistic(s,c,w,d,e,chainVelocity){
   return {yaw,bank,pitch,vx,vy,vz,airspeed:damp(s.airspeed,22,1,d),pullBack:pull,pressure:tension,
     canopyCollapse:0,canopyMode:open?"opening":"released",leftBrake:0,rightBrake:0,sway:bank*.45,recoveryLift:0};
 }
+
+// Excess kinetic energy in equivalent metres of height, separate from cloud rewards.
+export function glideEnergy(s,steering,w,d,pressure){
+  const pull=steering.pullBack;
+  const dive=steering.flare?0:Math.max(0,-pull)*pressure;
+  const descent=s.clearanceCorrection?0:Math.max(0,w.y-s.vy-2.8);
+  const stored=Math.min(24,(s.diveHead||0)+d*dive*descent*.72);
+  const diveHead=stored*Math.exp(-d*(steering.flare?2:.22+Math.max(0,pull)*1.25));
+  const zoom=d?Math.min(6,(stored-diveHead)/d*.68*Math.max(0,pull)*pressure):0;
+  const trimSpeed=steering.airspeed;
+  return {trimSpeed,diveHead,airspeed:Math.sqrt(trimSpeed**2+2*9.81*diveHead),sink:5*dive,zoom};
+}
+
+// Damped suspension under lateral load, integrated semi-implicitly at <=50 ms.
+export function swingHarness(s,bank,w,d){
+  const target=-.55*bank+.012*w.gust;
+  const swayRate=((s.swayRate||0)+d*8*(target-s.sway))/(1+2.65*d);
+  return {sway:s.sway+d*swayRate,swayRate};
+}

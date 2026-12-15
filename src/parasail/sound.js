@@ -1,6 +1,6 @@
 // One graph per game, all loops silent until a deliberate gesture.
 export function flightSound(){
-  let ctx,master,filter,variometer,available=true,closed=false;
+  let ctx,master,filter,pan,variometer,available=true,closed=false;
   const channels={};
   function init(){
     if(ctx||closed||!available)return;
@@ -11,7 +11,10 @@ export function flightSound(){
       const data=noise.getChannelData(0);
       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
       for(const [key,freq] of [["wind",620],["fabric",2600],["harness",188],["vario",730],["music",196]]){
-        const g=ctx.createGain();g.gain.value=0;g.connect(master);channels[key]=g;
+        const g=ctx.createGain();g.gain.value=0;channels[key]=g;
+        if(key==="wind"&&ctx.createStereoPanner){
+          pan=ctx.createStereoPanner();g.connect(pan);pan.connect(master);
+        }else g.connect(master);
         if(key==="vario"||key==="music"){
           for(const ratio of key==="music"?[1,1.5,2.5]:[1]){
             const osc=ctx.createOscillator();osc.frequency.value=freq*ratio;osc.connect(g);osc.start();
@@ -38,7 +41,10 @@ export function flightSound(){
   }
   function update(f,p){
     if(!ctx||ctx.state!=="running"||!available||p.mute)return;
-    const speed=Math.min(1,f.horizontalSpeed/100);
+    const w=f.wind??{x:0,y:0,z:0};
+    const speed=Math.min(1,Math.hypot(f.vx-w.x,f.vy-w.y,f.vz-w.z)/100);
+    // Sound comes from the upwind side of the pilot.
+    if(pan)set(-.65*Math.tanh((w.x*Math.cos(f.yaw)+w.z*Math.sin(f.yaw))/9),pan.pan,.18);
     const brakes=f.leftBrake+f.rightBrake;
     const turbine=f.mode==="jet";
     set(turbine?920+540*f.energy:300+speed*750+Math.max(0,f.vy)*90,filter.frequency);
