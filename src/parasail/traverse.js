@@ -38,6 +38,20 @@ export function step(s,c,d=1/120){
    s.horizontalSpeed=Math.abs(s.speed);return;
   }
   if(s.water)s.y=1.04;
+  // On a wall, preserve the pilot's tangential input but direct the initial jet
+  // away from the face. Repeated takeoffs into the slope used to reset the body.
+  if(launchJet&&!s.water){
+   const dx=ground(s.x-2,s.z)-ground(s.x+2,s.z);
+   const dz=ground(s.x,s.z-2)-ground(s.x,s.z+2);
+   const norm=hypot(dx,dz);
+   if(norm>3){
+    const nx=dx/norm,nz=dz/norm;
+    const fx=sin(s.yaw),fz=-cos(s.yaw),out=fx*nx+fz*nz;
+    const push=Math.max(0,.55-out);
+    s.yaw=atan2(fx+push*nx,-fz-push*nz);
+    s.vx=sin(s.yaw)*9;s.vz=-cos(s.yaw)*9;
+   }
+  }
   s.kick=.18;s.water=false;s.grounded=false;s.suit=true;s.mode="fall";s.vy=launchJet?16:5;
   s.jumping=edge||launchJet;s.launch=0;s.pitch=.16;s.speed=0;
  }

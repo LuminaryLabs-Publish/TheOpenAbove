@@ -61,4 +61,16 @@ assert.equal(ground(water.x,water.z),0);
 Object.assign(water,{y:1.05,vy:-26});
 step(water,{turn:0,lift:0});assert.ok(water.water&&water.grounded);
 step(water,{turn:0,lift:1,jet:true});assert.ok(!water.grounded&&!water.water);
+// Steep approaches from the High Himalaya flight. The jet must clear the
+// slope on its first ignition, even when the pilot landed facing the wall.
+for(const [x,z] of [[-933,-356510],[-994,-356497],[-1056,-356477]]){
+ for(let n=0;n<8;n++){
+  const body={...spawn(),x,z,y:ground(x,z)+1.04,yaw:n*Math.PI/4,elapsed:20};
+  for(let i=0;i<240;i++){
+   step(body,{lift:1,turn:0,jet:true});
+   assert.ok(!body.grounded);
+  }
+  assert.ok(body.glide>20);
+ }
+}
 console.log("Summit sprint",launchTime,"s, brake lines, all regional starts, scenery, cable and water contacts passed");
