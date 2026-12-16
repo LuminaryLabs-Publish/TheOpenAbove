@@ -1,116 +1,24 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0c2538">
-<title>The Open Above · Alpine flight</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="./src/parasail/flight.css">
-</head>
-<body data-mode="menu">
-<canvas id="game" tabindex="-1" aria-label="Alpine wingsuit and canopy flight. Open the flight log with P for navigation, controls and settings."></canvas>
-<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
-<symbol id="crest" viewBox="0 0 72 48"><path d="M3 38 25 12l8 8L47 4l22 34M16 38l9-12 9 12 14-20 12 20M4 43h64" stroke="currentColor" stroke-width="2.5" fill="none"/><circle cx="20" cy="8" r="5" fill="#ff914c"/></symbol>
-</defs></svg>
-<main id="menu" hidden>
-<div class="hero">
-<div class="kicker"><svg aria-hidden="true"><use href="#crest"/></svg>GLASS RIVER <b>/</b> ALPINE FLIGHT</div>
-<h1>The Open<br><span>Above</span></h1>
-<p>Skim the ridges in a wingsuit.<br>Fire your jetpack to climb into the clouds.</p>
-<button class="primary" id="startButton" aria-label="Launch wingsuit">Launch wingsuit <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><path d="M4 20 20 4M5 4h15v15" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-<div class="links"><button id="canopyLaunch">Paraglider</button><button id="learn">How to fly</button><button id="tune">Settings</button></div>
-</div>
-<div class="signature">LUMINARY LABS</div>
-</main>
-<section id="instruments" aria-label="Flight instruments" hidden>
- <div id="air" class="glass">
-   <span id="vario">0 m/s</span>
-   <span class="meter"><i id="boostFill"></i></span>
-   <strong id="altValue">0</strong> m <span class="unit">above ground</span>
-   <div><b id="speedValue">0</b> km/h</div>
-   <div id="chargeValue"></div><div class="chargeTrack"><i id="chargeFill"></i></div>
- </div>
- <div id="actions"><button id="soundButton" aria-label="Mute flight audio" title="Mute flight audio">♪</button><button id="logButton" aria-label="Flight log">Flight log <kbd>P</kbd></button></div>
- <div id="gear"><button id="cut" aria-keyshortcuts="C">Chute · C</button><button id="jet" data-control="jet" aria-keyshortcuts="J">Jet · J</button></div>
- <aside class="glass" id="score"><strong id="progressValue"></strong> <span id="comboScore"></span><div id="distance"></div></aside>
- <aside id="wind" class="glass"><div id="airflow"><span id="drift">↑</span><span id="windSpeed"></span></div><b id="liftHint"></b><div id="canopyStatus"></div></aside>
- <div id="guide" hidden><span id="direction" aria-hidden="true">↑</span><span id="gateDistance"></span></div>
- <div id="coach" class="glass" hidden></div>
- <div id="toast" hidden role="status" aria-live="polite"></div>
- <time id="timeValue" hidden></time>
- <div class="mobile-controls" aria-label="Flight controls">
-  <div><button data-control="left" aria-label="Turn left">←</button><button data-control="right" aria-label="Turn right">→</button></div>
-  <div><button data-control="up">Pull</button><button data-control="down">Pitch</button><button data-control="brake">Flare</button><button data-control="boost">Dive</button></div>
- </div>
-</section>
-<dialog id="log" aria-labelledby="panelTitle">
- <div class="shell">
-  <header><h2 id="panelTitle">Flight log</h2><div id="logData"></div></header>
-  <nav aria-label="Flight panels">
-   <button data-page="route">Map</button><button data-page="book">Journal</button><button data-page="help">Controls</button><button data-page="settings">Settings</button>
-  </nav>
-  <div id="scroll" tabindex="0">
-   <section id="route">
-    <div class="columns">
-     <figure><canvas id="map" width="620" height="720" aria-label="Elevation contours with numbered cloud locations and a white track of your flight"></canvas>
-      <figcaption>Tap a cloud number to navigate · North ↑</figcaption>
-     </figure>
-     <div class="planner">
-      <label for="destination">Compass</label><select id="destination"></select>
-      <p id="routeDetail"></p>
-      <h3>Cloud expedition</h3>
-      <button id="nearby">Plan nearest three</button>
-      <p>Choose three. Visit in any order for 1,500 points. Tap a choice again to remove it before visiting.</p>
-      <div id="trip" role="status"></div>
-      <div id="plan"></div>
-     </div>
-    </div>
-   </section>
-   <section id="book" hidden>
-    <h3 id="summary">Your flight</h3><p id="records"></p><p id="ledger"></p>
-    <h3>Flight challenges</h3><p id="skills"></p>
-    <h3 id="stampCount"></h3><div id="stamps"></div><p id="achieved"></p><h3>Landmarks</h3><div id="discoveries"></div>
-    <p>Free flight continues after the last cloud. Your log lasts for this flight only. Restart or return to the title to clear it.</p>
-   </section>
-   <section id="help" hidden>
-    <h3>Read the mountain</h3>
-    <p>Turn left for the red cable station and Sun Pass, or right to follow Glass River. The wind arrow shows which way the air carries you relative to your wing. Aim it straight up for a tailwind. Birds circle in rising air. Orange ribbons rise and blue ribbons sink.</p>
-    <dl>
-     <dt>A / D · ← / →</dt><dd>Bank into a turn. Release to level out.</dd>
-     <dt>W / S · ↑ / ↓</dt><dd>Pull up to trade speed for height. Pitch down to accelerate. The wind carries you sideways and changes your climb.</dd>
-     <dt>J · Jet</dt><dd>Hold for up to four seconds. Pull up to climb. Release to recharge. After depletion, release and wait for 20%.</dd>
-     <dt>Low passes</dt><dd>Fly the wingsuit 5–35 m above the surface at 126 km/h horizontal speed or faster. Clean metres earn points and recharge fuel. Bank 160 m for 1.5 seconds of overdrive on your next jet ignition.</dd>
-     <dt>Space · Dive</dt><dd>Tuck into freefall. Release to spread the suit, then pull up. Under canopy, hold to fold the wing, then release and pull in rising air for a slingshot.</dd>
-     <dt>C · Chute / Cut</dt><dd>Deploy a canopy for precision flying and thermal soaring. Allow 1.65 seconds to open. Cut it to return to the wingsuit.</dd>
-     <dt>Shift · Flare</dt><dd>Spread out to slow down. The cloud reserve stays with you.</dd>
-     <dt>P · Flight log</dt><dd>Pause, choose a compass target, plan clouds or change settings.</dd>
-     <dt>R · Restart</dt><dd>Start a fresh flight. Escape resumes or returns to the title screen.</dd>
-    </dl>
-    <p>Skim any new cloud for points and lasting speed. The reserve from clouds and recoveries is capped at 80 m/s. The clearance guard allows 4 m in a suit and 19 m under a full canopy. Assisted movement earns no skim points. The suit tops out at 190 m/s relative to air.</p>
-   </section>
-   <section id="settings" hidden>
-    <div id="options"></div>
-    <p id="audioState"></p><p>Settings stay in this tab while the game is open. Your flight is not saved.</p>
-   </section>
-  </div>
-  <footer><button id="home">Title</button><button id="retryButton">Restart</button><button id="resume" class="primary">Resume flight</button></footer>
- </div>
-</dialog>
-<section id="boot" role="status"><svg aria-hidden="true"><use href="#crest"/></svg><p id="bootMessage">Preparing the valley…</p><button hidden id="bootRetry" class="primary">Retry</button></section>
-<script>
-(()=>{
- const retry=document.getElementById('bootRetry');
- retry.onclick=()=>location.reload();
- function missing(){
-  if(window.GameHost||!retry.hidden)return;
-  document.getElementById('bootMessage').textContent='The flight could not load. Check the game files or your connection, then retry.';
-  retry.hidden=false
- }
- window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')missing()},true);
- window.setTimeout(missing,15000)
-})()
-</script>
-<script type="module" src="./src/main.js"></script>
-</body>
-</html>
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Open Above</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#13283b;color:white;font:16px system-ui;touch-action:none;user-select:none}
+#game{display:block;width:100vw;height:100dvh;outline:none}
+#boot,#hint,#menu{position:fixed;bottom:9%;left:50%;transform:translateX(-50%);text-align:center}
+#hint{bottom:3%;font-weight:500;text-shadow:0 1px 6px #000;letter-spacing:.05em;white-space:nowrap;background:#091b2b77;border-radius:30px;padding:10px 20px;pointer-events:none}
+kbd,button{border:1px solid #ffffff60;background:#102232a8;color:white;border-radius:10px;padding:9px 15px;font:inherit}
+kbd{padding:2px 8px;margin:0 4px}button{cursor:pointer;touch-action:none}button:hover,.active{background:#247281}
+#menu{width:min(90vw,420px);bottom:50%;transform:translate(-50%,50%);background:#0c1b27ed;padding:24px;border-radius:18px;line-height:1.8}
+#menu button{margin:4px}h1{margin:0;font-size:26px}
+#touch,.mobile{display:none}
+@media(pointer:coarse),(max-width:700px){#touch{display:flex;position:fixed;bottom:4%;left:2%;right:2%;justify-content:space-between}#touch div{max-width:47%;display:grid;grid-template-columns:1fr 1fr;gap:5px}#touch button{padding:11px 9px}.desktop{display:none}.mobile{display:inline}#hint{bottom:31%}}
+</style></head><body>
+<canvas id="game" tabindex="-1" aria-label="The Open Above. Hold W to run, Escape for controls."></canvas>
+<div id="boot"><span id="bootMessage">The Open Above</span><button id="bootRetry" hidden>Retry</button></div>
+<div id="hint" hidden><span class="desktop">Hold <kbd>W</kbd> to run</span><span class="mobile">Hold Run to launch</span></div>
+<div id="touch"><div><button data-control="left">←</button><button data-control="right">→</button><button data-control="up" id="up">Run</button><button data-control="down">↓</button></div>
+<div><button id="cut">Chute</button><button data-control="jet">Jet</button><button data-control="boost" id="dive">Jump</button><button id="settings">Pause</button></div></div>
+<section id="menu" hidden><h1>The Open Above</h1>
+<p>W / S · Run and reverse, pull up and dive<br>A / D · Turn or bank<br>Space · Jump or tuck &nbsp; Shift · Sprint or flare<br>J · Jet &nbsp; C · Canopy &nbsp; V · Camera<br>Drag to look around · R to return to summit</p>
+<button id="mute">Mute</button><button id="motion">Reduce motion</button><br><button id="return">Return to summit</button><button id="resume">Resume</button></section>
+<script type="module" src="./src/main.js"></script></body></html>

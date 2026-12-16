@@ -45,8 +45,8 @@ export function plume(index,y,time){
   return {x:Math.sin(index*2.8)*480+108+60*Math.sin(time*.035+index),
     z:-820*index+120-y*.18+45*Math.cos(time*.042),radius:135+clamp(y,0,2200)*.056};
 }
-export function windAt(x,y,z,time=0){
-  const agl=Math.max(0,y-terrainHeight(x,z));
+export function windAt(x,y,z,time=0,surface=terrainHeight){
+  const agl=Math.max(0,y-surface(x,z));
   const upper=blend((agl-300)/1250);
   const coupling=1-blend((agl-180)/930);
   // Lower air follows the valley tangent and accelerates through narrows.
@@ -63,10 +63,10 @@ export function windAt(x,y,z,time=0){
   // Sample along the actual airflow, smoothing out small terrain features.
   const magnitude=Math.hypot(wx,wz);
   const dx=90*wx/magnitude,dz=90*wz/magnitude;
-  const rise=coupling?clamp((terrainHeight(x+dx,z+dz)-terrainHeight(x-dx,z-dz))/180,-1,1):0;
+  const rise=coupling?clamp((surface(x+dx,z+dz)-surface(x-dx,z-dz))/180,-1,1):0;
   const ridgeLift=Math.max(0,rise)*magnitude*.53*coupling;
   const downdraft=Math.max(0,-rise)*magnitude*.26*coupling;
-  const inversion=1-blend((y-1550)/650);
+  const inversion=1-blend(((surface===terrainHeight?y:agl)-1550)/650);
   const thermal=Math.max(0,Math.sin((x+230)*.0012)*Math.cos((z-430)*.00095))*
     (2.8+1.4*Math.sin(time*.09))*hill((agl-420)/1100,0)*inversion;
   // Include neighbouring columns so crossing a plume boundary is continuous.

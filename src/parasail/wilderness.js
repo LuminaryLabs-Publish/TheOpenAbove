@@ -1,0 +1,72 @@
+import {prepareHeightfield} from "nexusengine/domains/physics/surfaces";
+import {windAt} from "./parasail-flight-sim.js";
+const {sin,cos,abs,floor}=Math;
+export const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
+const smooth=n=>clamp(n)**2*(3-2*clamp(n));
+// Geography: relief, mean sea offset, snow line, vegetation, base tint, thermal gain
+export const regions=[
+ ["Alpine",2800,340,2130,.65,0x52734b,1],
+ ["Glacier",3450,530,900,.05,0x8eaec1,.7],
+ ["Evergreen",1400,230,2240,1,0x265739,1],
+ ["Red rock",1600,95,4100,0,0xbb5833,1.3],
+ ["Tropical islands",1320,-530,5200,.75,0x4d943c,1.4],
+ ["Volcanic",2330,-230,3400,.07,0x493936,2],
+ ["Fjords",2400,-430,1800,.4,0x447766,1],
+ ["Dunes",410,35,4900,0,0xdca654,1.45],
+ ["Rainforest",1140,55,4600,1,0x23552d,1.35],
+ ["Tundra",460,24,205,.01,0xb0b4aa,.55],
+ ["Mediterranean",1050,-160,2400,.36,0x908d50,1.2],
+ ["High Himalaya",5400,930,3200,.04,0x857664,.8],
+ ["Monuments",1880,130,4000,.015,0xbe693f,1.55],
+ ["Highlands",1170,58,1280,.52,0x819445,.89],
+ ["Cloud forest",2100,75,3500,.96,0x497c62,1.3],
+ ["Ice canyon",1350,115,380,0,0xb8d6ed,.6],
+ ["Archipelago",1020,-580,4500,.55,0x528953,1.3],
+ ["Badlands",1100,99,3500,.05,0xa26542,1.5],
+ ["Mountain villages",1550,190,1520,.53,0x7a883f,1],
+ ["Storm peaks",3100,50,1850,.32,0x545e58,1.9]
+];
+export function district(x,z){
+ const t=(-z+.43*x+1800*sin(x/6200))/32000+.5,i=floor(t);
+ const a=(i%20+20)%20;
+ return [a,(a+1)%20,smooth((t-i-.84)/.16)];
+}
+function relief(i,r,x,z){
+ const [,amp,base]=regions[i];
+ if([3,12,15,17].includes(i))r=.17*r+.83*smooth((r-.39)*5);
+ if(i===7)r=.5+.33*sin(z/93+2*sin(x/367))+.15*cos(x/260);
+ if(i===5)r-=.5*smooth((r-.76)*6);
+ return base+amp*r;
+}
+export function height(x,z){
+ const [a,b,f]=district(x,z);
+ const channel=x+540*sin(z/1840)+170*sin(z/611);
+ const ridges=.5+.26*cos(channel/850+sin(z/1350))+.24*sin(z/1270+x/1550);
+ const noise=sin(x/186+sin(z/272))*cos(z/249)*.055+.022*sin(x/67)*cos(z/113)+.006*cos((x+z)/34);
+ const r=clamp(ridges+noise)*(.16+.84*smooth(abs(channel)/1640));
+ const h=relief(a,r,x,z)*(1-f)+relief(b,r,x,z)*f+4*sin(x/14)*cos(z/17);
+ // North-facing shelf and steep headwall above the glacial valley.
+ const d=Math.hypot(x,z);
+ const shelf=3640-.095*abs(x)-.035*z+.12*sin(x*.5)*cos(z*.36);
+ const fall=Math.max(0,-z-32);
+ return Math.fround(h+(shelf-h)*(1-smooth((d-48)/2000))*(1-smooth(Math.abs(x)/730))*Math.exp(-fall/310));
+}
+export function air(x,y,z,t){
+ const w=windAt(x,y,z,t,height),[a,b,f]=district(x,z);
+ const gain=regions[a][6]*(1-f)+regions[b][6]*f;
+ w.y+=w.lift*(gain-1)+gain*w.gust*.82;
+ return w;
+}
+// The nearest terrain tiles and Nexus contact cells use the same vertices.
+const cache=new Map();
+export function ground(x,z){
+ const u=floor(x/8)*8,v=floor(z/8)*8,k=u+":"+v;
+ let query=cache.get(k);
+ if(!query){
+  query=prepareHeightfield({id:"wild",type:"heightfield",columns:2,rows:2,cellSize:[8,8],
+   samples:[height(u,v),height(u+8,v),height(u,v+8),height(u+8,v+8)]});
+  if(cache.size>=512)cache.delete(cache.keys().next().value);
+  cache.set(k,query);
+ }
+ return Math.max(0,query(x-u,z-v).height);
+}

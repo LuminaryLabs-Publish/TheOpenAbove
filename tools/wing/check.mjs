@@ -10,7 +10,8 @@ for(let id=0;id<40;id++){
   const rider=root.children[0],wing=root.getObjectByName("Wing");
   wings.add(wing.userData.design);
   pilots.add(rider.userData.design+rider.scale.x);
-  for(const mesh of [wing,...rider.children.filter(m=>m.visible)]){
+  rider.traverse(m=>{if(m.isMesh)assert.ok(m.geometry.attributes.position.array.every(Number.isFinite))});
+  for(const mesh of [wing,...rider.children.filter(m=>m.visible&&m.isMesh)]){
     const {position,color}=mesh.geometry.attributes;
     assert.ok(position.array.every(Number.isFinite));
     assert.equal(position.count,color.count);

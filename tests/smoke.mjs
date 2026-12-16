@@ -70,9 +70,9 @@ assert.match(index, /id="game"/);
 assert.match(index, /id="boot"/);
 assert.match(index, /id="bootMessage"/);
 assert.match(index, /id="menu"/);
-assert.match(index, /id="speedValue"/);
-assert.match(index, /id="progressValue"/);
-assert.match(index, /id="boostFill"/);
+assert.match(index, /id="hint"/);
+assert.doesNotMatch(index, /id="progressValue"/);
+assert.match(index, /id="resume"/);
 
 const main = readFileSync("src/main.js", "utf8");
 assert.match(main, /startParasail/);

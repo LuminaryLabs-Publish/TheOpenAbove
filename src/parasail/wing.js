@@ -15,6 +15,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
   palette[11].set(["#094661","#7d2338","#14558b","#463079","#126059"][id%5]);
   palette[5].set(["#fff3de","#ffae45","#d4ebff","#66dfdd","#ff7866"][id%5]);
   palette[1].set(["#2a3c54","#602d42","#254e75","#403969","#244a40"][id%5]);
+  for(const [i,hex] of Object.entries({1:0x202832,2:0x912e19,3:0x263344,4:0x526470,5:0xff7529,11:0x111d29}))palette[i].setHex(hex);
   const root=new THREE.Group(),rider=new THREE.Group();
   root.add(rider);rider.scale.setScalar(1.2);
   const shell=new THREE.MeshPhongMaterial({vertexColors:true,specular:0x536078,shininess:21});
@@ -72,6 +73,20 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     nozzle.rotation.x=Math.PI;
     nozzle.position.set(sign*.237,.212,.294);
     rider.add(nozzle);return nozzle;
+  });
+  const foils=[-1,1].map(sign=>{
+    const pivot=new THREE.Group();pivot.position.set(.17*sign,.61,.36);rider.add(pivot);
+    const profile=new THREE.Shape();
+    profile.moveTo(0,0);profile.lineTo(.81,-.31);profile.lineTo(.86,-.46);
+    profile.lineTo(.28,-.4);profile.lineTo(0,-.3);profile.closePath();
+    const panel=new THREE.Mesh(new THREE.ExtrudeGeometry(profile,{depth:.035,bevelSize:.012,bevelThickness:.01,bevelSegments:2}),
+      new THREE.MeshStandardMaterial({color:0x293644,metalness:.64,roughness:.32}));
+    pivot.add(panel);pivot.scale.x=sign;
+    for(const [x,y,width,color] of [[.68,-.34,.043,0xff621a],[.77,-.38,.018,0x77faff]]){
+      const stripe=new THREE.Mesh(new THREE.BoxGeometry(width,.14,.064),new THREE.MeshBasicMaterial({color}));
+      stripe.position.set(x,y,.02);panel.add(stripe);
+    }
+    return pivot;
   });
   let fabric=wing.geometry.attributes.position;
   const rest=fabric.array.slice(),line=new THREE.BufferGeometry();
@@ -204,6 +219,23 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
         lines.setXYZ(n++,anchor.x,anchor.y,anchor.z);
         lines.setXYZ(n++,tip.x,tip.y,tip.z);
       }
+    }
+    const stride=Math.sin(state.phase||0),run=Math.min(1,Math.abs(state.speed||0)/7);
+    foils.forEach((foil,i)=>{
+      const sign=i?1:-1;
+      const spread=flying&&!free?1:powered?.46:0;
+      foil.rotation.z+=(-sign*(1-spread)*1.12-foil.rotation.z)*blend;
+      foil.rotation.x=.18*state.bank*sign;
+      foil.scale.x=sign*(.56+.44*spread);
+      if(!state.grounded)return;
+      const swing=sign*stride*run;
+      legs[i].rotation.set(swing*.76+.12*run,0,.07*sign);
+      legs[i].children[0].rotation.x=-Math.max(0,sign*Math.cos(state.phase))*.94*run;
+      arms[i].rotation.set(-swing*.75+.18*run,0,-sign*(3.01-.13*run),"XYZ");
+    });
+    if(state.grounded){
+      rider.rotation.set(-.24*run+.013*Math.sin(state.elapsed*2),.13*stride*run,.026*run*stride);
+      rider.position.y=.058*run*Math.cos(state.phase*2);
     }
     fabricPose(state,flying);
     lines.needsUpdate=true;

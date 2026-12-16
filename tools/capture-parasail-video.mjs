@@ -52,19 +52,18 @@ try{
   await page.waitForFunction(()=>window.GameHost?.getState?.().mode==="parasailing"&&
     document.getElementById("boot")?.hidden===true,null,{timeout:45000});
   const initial=await page.evaluate(()=>window.GameHost.getState());
-  await page.getByRole("button",{name:"Paraglider"}).click();
   await page.mouse.move(1275,715);
   const offset=(Date.now()-recordingStart)/1000;
   const shots=[];
   const segments=[
-    {name:"steer-into-lift",keys:["KeyW","KeyD"],ms:1200},
-    {name:"first-cloud-skim",keys:[],ms:8500},
-    {name:"canopy-collapse",keys:["Space"],ms:3800},
+    {name:"summit-run",keys:["KeyW"],ms:8200},
+    {name:"first-descent",keys:[],ms:8500},
+    {name:"tuck",keys:["Space"],ms:3800},
     {name:"recover-wing",keys:["KeyW"],ms:6700},
     {name:"carve-across-wind",keys:["KeyA"],ms:3900},
-    {name:"cloud-chain",keys:[],ms:10400},
+    {name:"powered-ascent",keys:["KeyJ"],ms:10400},
     {name:"second-freefall",keys:["Space"],ms:4300},
-    {name:"reinflate-and-bank",keys:["KeyD"],ms:7100},
+    {name:"bank",keys:["KeyD"],ms:7100},
     {name:"ride-updraft",keys:["KeyW"],ms:10100},
     {name:"open-sky-finish",keys:[],ms:9200}
   ];
@@ -78,8 +77,7 @@ try{
     const state=await page.evaluate(()=>window.GameHost.getState());
     shots.push({at:seconds,action:segment.name,
       x:state.flight.x,y:state.flight.y,z:state.flight.z,
-      combo:state.combo?.combo,score:state.combo?.score,
-      momentum:state.combo?.momentum,canopyCollapse:state.flight.canopyCollapse});
+      mode:state.flight.mode,canopyCollapse:state.flight.canopyCollapse});
     if([1,3,5,7,9].includes(shots.length)){
       await page.screenshot({path:mediaDir+"/source/shot-"+String(shots.length).padStart(2,"0")+".png"});
     }
@@ -110,13 +108,13 @@ try{
     master:output,masterDuration:duration,sha256,
     recordingNote:"Actual headless Chromium WebGL gameplay; 60-second continuous excerpt, silent; no synthetic replacement footage.",
     initial:initial.flight,final:finalState.flight,
-    finalCombo:finalState.combo,shotLog:shots,
+    shotLog:shots,
     pageErrors:errors,consoleErrors
   };
   await writeFile(mediaDir+"/manifest.json",JSON.stringify(manifest,null,2)+"\n");
   console.log(JSON.stringify({
     status:"passed",sourceCommit:manifest.sourceCommit,duration,sha256,
-    finalCombo:manifest.finalCombo,output,contactSheet:mediaDir+"/contact-sheet.png"
+    output,contactSheet:mediaDir+"/contact-sheet.png"
   },null,2));
 }catch(error){
   console.error(error);

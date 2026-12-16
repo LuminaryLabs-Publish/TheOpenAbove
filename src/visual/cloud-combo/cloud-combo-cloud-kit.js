@@ -2,7 +2,7 @@ import {windAt} from "../../parasail/parasail-flight-sim.js";
 import * as THREE from "three";
 export const CLOUD_COMBO_VISUAL_KIT_ID="open-above:visual:cloud-combo-clouds";
 // View-facing lobes fade close to the pilot to preserve sight lines inside the cloud.
-export function createCloudComboVisualKit(scene,zones=[],sample){
+export function createCloudComboVisualKit(scene,zones=[],sample,atmosphere=windAt){
   const lobes=9;
   const clock={value:0},low={value:1};
   const pulses=new Map(),spent=new Set();
@@ -82,7 +82,7 @@ export function createCloudComboVisualKit(scene,zones=[],sample){
           const dt=time-previous;
           if(dt<0||phase<dt)offset.x=offset.z=0;
           if(dt>0){
-            const w=windAt(zone.x+offset.x,zone.y,zone.z+offset.z,time);
+            const w=atmosphere(zone.x+offset.x,zone.y,zone.z+offset.z,time);
             offset.x+=w.x*Math.min(dt,phase);
             offset.z+=w.z*Math.min(dt,phase);
           }
@@ -92,6 +92,7 @@ export function createCloudComboVisualKit(scene,zones=[],sample){
           const id=i*lobes+j;
           mesh.getMatrixAt(id,dummy.matrix);
           const a=dummy.matrix.elements;
+          if(ambient&&zone.wrap){base[id].x+=zone.dx;base[id].z+=zone.dz;}
           if(ambient){
             a[12]=base[id].x+offset.x;a[14]=base[id].z+offset.z;
             opacity.setX(id,alpha);
