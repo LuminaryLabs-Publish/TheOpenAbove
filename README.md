@@ -20,6 +20,8 @@ Touch controls change with the pilot. Open Help for the controls or Settings for
 
 On touch, drag Look to orbit and tap View to switch camera. In Settings, Classic restores drag-to-look. Sensitivity and invert pitch apply to aim. Enable pointer lock and click during flight for unlimited mouse travel. Escape releases capture. High and Balanced use terrain and cloud occlusion for sunlight, with a smaller light buffer on Balanced. Performance keeps regional materials and the long horizon while omitting the shadow map and shafts.
 
+Adaptive resolution adjusts only the WebGL drawing buffer during sustained slow frames. Turn it off in Settings for a fixed resolution cap. The interface remains at display resolution.
+
 The active solver is in `src/parasail/traverse.js`. The intent adapter only supplies turn and pitch commands. Flight runs at 120 Hz. The camera, canopy rig and atmospheric renderer read that state without steering the body.
 
 Air buffeting stays on the pilot. Reduce motion suppresses the brief crash shake, speed zoom, camera roll and weather particles.

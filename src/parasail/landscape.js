@@ -98,6 +98,8 @@ export function landscape(scene,airLight){
     #include <opaque_fragment>`);
   airLight?.apply(shader,"waterP");
  };
+ // Draw the expensive water only in pixels left visible by opaque terrain.
+ lake.renderOrder=1;
  lake.rotation.x=-Math.PI/2;scene.add(lake);
  function tile(u,v,size,n,edges){
   const cell=size/n,p=[],colors=[],geology=[],normals=[],index=[],tint=new T.Color(),stone=new T.Color(),accent=new T.Color();

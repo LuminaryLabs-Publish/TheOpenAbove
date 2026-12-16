@@ -116,9 +116,10 @@ export function startParasail(){
   const fill=new THREE.HemisphereLight("#c1e1ff","#a17b69",1.85);
   scene.add(light,light.target,fill);
   renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   light.castShadow=true;
-  light.shadow.mapSize.set(1024,1024);
+  const atlas=innerWidth<800?512:1024;
+  light.shadow.mapSize.set(atlas,atlas);
   Object.assign(light.shadow.camera,{left:-125,right:125,top:125,bottom:-125,near:1,far:1600});
   light.shadow.camera.updateProjectionMatrix();
   light.shadow.normalBias=.14;light.shadow.bias=-.00016;
@@ -236,6 +237,21 @@ export function startParasail(){
   }
   const canvas=$("game"),listeners=new AbortController();
   const on=(el,name,fn)=>el.addEventListener(name,fn,{signal:listeners.signal});
+  // Sustained missed frames reduce fill cost only. Keep simulation, UI, lens
+  // and world range intact. Require headroom before increasing resolution.
+  let cost=0,samples=0,scale=1;
+  function tune(dt){
+    if(!$("adaptive").checked||dt<=0)return;
+    cost+=dt;samples++;
+    if(samples<10)return;
+    const average=cost/samples;
+    cost=samples=0;
+    const next=average>.075?.62:average>.042?Math.max(.62,scale-.12):
+      average<.019?Math.min(1,scale+.05):scale;
+    if(Math.abs(next-scale)<.01)return;
+    scale=next;
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,Number($("quality").value))*scale);
+  }
   function resize(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight,false);
@@ -278,7 +294,8 @@ export function startParasail(){
     };
   }
   $("guideBack").onclick=$("prefsBack").onclick=back;
-  $("quality").onchange=()=>{
+  $("adaptive").onchange=$("quality").onchange=()=>{
+    cost=samples=0;scale=1;
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,Number($("quality").value)));
     resize();draw(0);
   };
@@ -400,7 +417,7 @@ export function startParasail(){
         if(crashTime>=1)audio.active(false,prefs);
       }
     }else if(!paused){
-      acc+=dt;
+      tune(dt);acc+=dt;
       while(acc>=1/120){
         if(stage==="home"){
           // Keep the summit alive without accepting movement or drifting off the ledge.
@@ -428,7 +445,7 @@ export function startParasail(){
   syncUI();draw(0);$("boot").hidden=true;requestAnimationFrame(loop);
   return {getState:()=>({mode:"parasailing",stage,paused,aim:{looking,lead:intent.lead(flight),trim:intent.trim,orbit,vertical},flight:{...flight,wind:{...flight.wind}},
     terrain:{sampleHeight:ground(flight.x,flight.z),region:regions[district(flight.x,flight.z)[0]][0]},
-    atmosphere:{drawDistance:camera.far,quality:Number($("quality").value),shadows:light.castShadow,shafts:Number($("quality").value)>=1},render:{frame,fov:camera.fov,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
+    atmosphere:{drawDistance:camera.far,quality:Number($("quality").value),shadows:light.castShadow,shafts:Number($("quality").value)>=1},render:{frame,scale,fov:camera.fov,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
     dispose(){disposed=true;clearAim();listeners.abort();input.dispose();audio.dispose();
       canopy.dispose();terrain.dispose();clouds.dispose();airLight.dispose();light.shadow.dispose();
       const resources=new Set();

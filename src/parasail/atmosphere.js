@@ -159,7 +159,7 @@ export function atmosphere(scene){
       gl_FragColor=vec4(1.-exp(-1.52*(c+shafts(d,5500.))),1.);
     }`
   }));
-  sky.renderOrder=1;scene.add(sky);
+  sky.renderOrder=2;scene.add(sky);
   function apply(shader,point){
     Object.assign(shader.uniforms,u);
     shader.fragmentShader=airGLSL+shader.fragmentShader.replace("#include <opaque_fragment>",`
