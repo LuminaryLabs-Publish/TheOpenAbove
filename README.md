@@ -2,7 +2,7 @@
 
 [Fly from the summit](https://luminarylabs-publish.github.io/TheOpenAbove/)
 
-Hold W for about two seconds to run off the snow shelf. Release W as you leave the edge. Hold Space to tuck into a dive, then release and pull up with W. Your speed pays for the climb. There are no objectives, scores or saved routes.
+Select Play to sprint off the summit, dive and settle into a glide. When the prompt appears, use WASD or hold a touch control to take over. Hold Space to tuck into a dive, then release and pull up with W. Your speed pays for the climb. There are no objectives, scores or saved routes.
 
 | Input | Ground | Air |
 |---|---|---|
@@ -14,7 +14,7 @@ Hold W for about two seconds to run off the snow shelf. Release W as you leave t
 | V / drag | Change camera / look | Change camera / look |
 | Escape / R | Pause / reset | Pause / reset |
 
-Touch controls change with the pilot. Press Escape or Pause to switch pilot, canopy, trim, weather or motion intensity. Choose Air start for immediate wingsuit flight or Paraglider for the slower thermal route above any of the twenty regions. R always returns to the original summit.
+Touch controls change with the pilot. Open Help for the controls or Settings for sound, graphics, motion, pilot, canopy, trim and weather. Both are available on the summit and from the pause menu (Escape or Pause). Choose Air start for immediate wingsuit flight or Paraglider for the slower thermal route above any of the twenty regions. R always returns to the original summit.
 
 The camera kicks for 180 milliseconds at takeoff or impact and then settles. Reduce motion disables the kick, speed zoom, camera roll and weather particles.
 
@@ -34,7 +34,7 @@ npx playwright install --with-deps chromium
 node tools/browser-sky-racing.mjs
 ```
 
-The Chromium smoke test covers stopping, launching, diving, unpowered pullout, deploying, collapsing, recovering and cutting the canopy, camera changes, pause, reset and narrow-screen controls. The summit simulation tests also exercise landing, water contact and reset.
+The Chromium smoke test covers the summit menu, automatic launch, guided handoff, diving, unpowered pullout, deploying, collapsing, recovering and cutting the canopy, camera changes, pause, reset and narrow-screen controls. The summit simulation tests also exercise landing, water contact and reset.
 
 ## Deployment
 

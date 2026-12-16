@@ -1,3 +1,4 @@
+import {launchInput,readyToFly,hasFlightInput} from "./launch.js";
 import kit from "./flight-kit.json" with {type:"json"};
 import {weather} from "./ecology.js";
 import {air as windAt,ground,height as terrainHeight,regions,district} from "./wilderness.js";
@@ -135,7 +136,9 @@ export function startParasail(){
   const prefs={wind:.8,harness:.68,music:0,vario:0,fabric:.63,look:true,reduced:matchMedia("(prefers-reduced-motion:reduce)").matches};
   let flight=spawn(),paused=false,disposed=false,frame=0,last=performance.now(),acc=0;
   let yawView=0,viewDistance=4,orbit=0,vertical=0,helmet=false;
-  const started=true,input=controls(()=>!paused);
+  let stage="home",panel="",previousFocus=null;
+  const input=controls(()=>!paused&&stage!=="home");
+  const touchScreen=matchMedia("(pointer:coarse),(max-width:700px)");
   let weatherMode=0;
   const look=new THREE.Vector3();
   function draw(dt){
@@ -154,17 +157,19 @@ export function startParasail(){
     terrain(flight);
     canopy.update(flight);wake(flight,canopy,reduced);
     puffs(flight,canopy,dt,reduced);
-    const aim=flight.yaw+orbit-(reduced?0:flight.bank*.14);
+    const started=stage!=="home";
+    const intro=started?(stage==="launch"&&!reduced?1-THREE.MathUtils.smoothstep(flight.elapsed,0,1.4):0):1;
+    const aim=intro*(reduced?0:.065*Math.sin(flight.elapsed*.28))+flight.yaw+orbit-(reduced?0:flight.bank*.14);
     yawView=dt&&prefs.look&&!prefs.reduced?yawView+(aim-yawView)*(1-Math.exp(-7*dt)):aim;
     const suit=suitActive(flight),near=prefs.reduced?0:flight.near;
     const reach=flight.inflation;
     const wide=Math.max(14.65,10.5/camera.aspect);
-    const close=Math.max(started?3.55:4.6,2.35/camera.aspect)-.53*near;
+    const close=Math.max(3.55+intro*1.4,2.35/camera.aspect)-.53*near;
     const distance=close+(wide-close)*reach;
     viewDistance=dt?viewDistance+(distance-viewDistance)*(1-Math.exp(-6*dt)):distance;
     const sin=Math.sin(yawView),cos=Math.cos(yawView);
-    const portrait=!started&&camera.aspect<.9;
-    const offset=started?0:-Math.min(.475,Math.max(0,camera.aspect-1)*.68)*viewDistance;
+    const portrait=camera.aspect<=.9;
+    const offset=portrait?0:-intro*camera.aspect*.29*viewDistance;
     // Follow the velocity in a dive. Keep the horizon readable when pulling up.
     const tilt=suit?clamp(flight.pitch,-1,.42):0;
     const elevation=vertical+(flight.grounded?.21:.34-.88*tilt-.08*near);
@@ -172,7 +177,7 @@ export function startParasail(){
     const up=(.38+viewDistance*Math.sin(elevation))*(1-reach)+(4+viewDistance*.22)*reach;
     camera.position.set(flight.x-sin*back,flight.y+up,flight.z+cos*back);
     camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+1.2);
-    const center=(flight.grounded?.38:.72)+.32*tilt+3.05*reach-(portrait?viewDistance*.28:0);
+    const center=(flight.grounded?.38:.72)+.32*tilt+3.05*reach+(portrait?intro*viewDistance*.038:0);
     look.set(flight.x+cos*offset,flight.y+center,flight.z+sin*offset);
     camera.lookAt(look);
     if(started&&!prefs.reduced)camera.rotateZ(flight.bank*.115*(1-reach));
@@ -203,7 +208,7 @@ export function startParasail(){
     clouds.update(flight.elapsed,reduced,mist);
     ribbons.update(flight,()=>true,reduced);
     renderer.render(scene,camera);
-    $("hint").hidden=paused||flight.water||!flight.grounded||flight.speed!==0;
+    if(stage==="launch"&&flight.elapsed>.36)$("home").hidden=true;
     const label=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
     label("up",flight.grounded?"Run":"Pull");label("dive",flight.grounded?"Jump":flight.inflation?"Fold":"Dive");
     label("brake",flight.grounded?"Sprint":"Flare");
@@ -215,11 +220,48 @@ export function startParasail(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight,false);
   }
-  function pause(value){
-    paused=value;input.clear();$("menu").hidden=!paused;
-    $("touch").style.visibility=paused?"hidden":"visible";
-    audio.active(!paused,prefs);if(!paused)canvas.focus();
+  function syncUI(){
+    paused=!!panel;
+    const home=stage==="home",launch=stage==="launch",guide=stage==="guide"&&!paused;
+    $("sheet").hidden=!paused;
+    for(const name of ["menu","guide","preferences"])$(name).hidden=panel!==name;
+    $("home").inert=paused||!home;
+    $("home").classList.toggle("leaving",launch);
+    $("home").hidden=!home&&!(launch&&flight.elapsed<.36);
+    $("hint").classList.toggle("show",guide);
+    $("hint").setAttribute("aria-hidden",String(!guide));
+    $("touch").hidden=paused||home||launch;
+    $("launchPause").hidden=paused||!launch||!touchScreen.matches;
   }
+  function show(next){
+    input.clear();
+    panel=next;syncUI();
+    audio.active(!paused&&stage!=="home",prefs);
+    if(paused){$(panel).scrollTop=0;$(panel).querySelector("button").focus({preventScroll:true})}
+    else if(stage==="home")(previousFocus||$("play")).focus({preventScroll:true});
+    else canvas.focus();
+  }
+  function back(){
+    if(!panel){if(stage!=="home")show("menu");return}
+    show(panel==="menu"||stage==="home"?"":"menu");
+  }
+  function play(){
+    if(stage!=="home"||paused)return;
+    stage="launch";flight=spawn();acc=0;last=performance.now();show("");
+  }
+  $("play").onclick=play;
+  for(const id of ["help","options","pauseHelp","pauseOptions"]){
+    $(id).onclick=()=>{
+      if(stage==="home")previousFocus=$(id);
+      show(id.toLowerCase().includes("help")?"guide":"preferences");
+    };
+  }
+  $("guideBack").onclick=$("prefsBack").onclick=back;
+  $("quality").onchange=()=>{
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,Number($("quality").value)));
+    resize();draw(0);
+  };
+  on(touchScreen,"change",syncUI);
   const choose=(key,labels)=>labels.forEach((label,i)=>$(key).add(new Option(label,i)));
   choose("pilot",kit.pilots.map(p=>p.name));
   choose("wing",kit.wings.filter((_,i)=>i%5===0).map(p=>p.name.slice(0,-1)));
@@ -230,7 +272,7 @@ export function startParasail(){
     canopy.dispose();canopy=rig;scene.add(canopy.root);
   };
   $("weather").onclick=()=>{
-   weatherMode=(weatherMode+1)%3;$("weather").textContent=["Weather: Auto","Clear","Storm"][weatherMode];
+   weatherMode=(weatherMode+1)%3;$("weather").textContent=["Weather · Auto","Weather · Clear","Weather · Storm"][weatherMode];
   };
   $("paraglider").onclick=()=>{
     const glider=airStart(Number($("region").value));
@@ -239,15 +281,21 @@ export function startParasail(){
   };
   regions.forEach(([label],i)=>$("region").add(new Option(label,i)));
   $("airdrop").onclick=()=>restart(airStart(Number($("region").value)));
-  function restart(body){flight=body?.mode?body:spawn();orbit=vertical=yawView=0;viewDistance=4;helmet=false;pause(false)}
+  function restart(body){
+    stage=body?.mode?"free":"home";
+    flight=stage==="free"?body:spawn();
+    orbit=vertical=yawView=acc=0;viewDistance=4;helmet=false;previousFocus=null;
+    show("");draw(0);
+  }
   on(window,"keydown",e=>{
     if(e.repeat)return;
-    if(e.code==="Escape")pause(!paused);
-    if(e.code==="KeyR")restart();
-    if(e.code==="KeyV")helmet=!helmet;
+    if(e.code==="Escape"){back();return}
+    if(paused||stage==="home")return;
+    if(e.code==="KeyR"){restart();return}
+    if(e.code==="KeyV"&&stage!=="launch")helmet=!helmet;
     if(!paused)audio.active(true,prefs);
   });
-  on(window,"pointerdown",()=>{if(!paused)audio.active(true,prefs)});
+  on(window,"pointerdown",()=>{if(!paused&&stage!=="home")audio.active(true,prefs)});
   on(canvas,"pointerdown",e=>canvas.setPointerCapture(e.pointerId));
   on(canvas,"pointermove",e=>{
     if(canvas.hasPointerCapture(e.pointerId)){
@@ -255,12 +303,13 @@ export function startParasail(){
     }
   });
   on(canvas,"pointerup",()=>{orbit=vertical=0});
-  on(window,"blur",()=>pause(true));on(window,"resize",resize);
+  on(window,"blur",()=>{if(!paused&&stage!=="home")show("menu")});
+  on(window,"resize",()=>{resize();if(paused)draw(0)});
   $("cut").onclick=()=>{if(flight.grounded)helmet=!helmet};
-  $("settings").onclick=()=>pause(true);$("resume").onclick=()=>pause(false);
+  $("settings").onclick=$("launchPause").onclick=()=>show("menu");$("resume").onclick=back;
   $("return").onclick=restart;
   $("motion").onclick=()=>{prefs.reduced=!prefs.reduced;motionLabel()};
-  function motionLabel(){$("motion").textContent=prefs.reduced?"Full motion":"Reduce motion"}
+  function motionLabel(){document.body.classList.toggle("reduced",prefs.reduced);$("motion").textContent=prefs.reduced?"Full motion":"Reduce motion"}
   motionLabel();
   $("mute").onclick=()=>{prefs.mute=!prefs.mute;$("mute").textContent=prefs.mute?"Unmute":"Mute"};
   function loop(now){
@@ -268,13 +317,26 @@ export function startParasail(){
     const dt=clamp((now-last)/1000,0,.16);last=now;
     if(!paused){
       acc+=dt;
-      while(acc>=1/120){step(flight,input.read());acc-=1/120}
+      while(acc>=1/120){
+        if(stage==="home"){
+          // Keep the summit alive without accepting movement or drifting off the ledge.
+          step(flight,{turn:0,lift:0});
+        }else if(stage==="launch"){
+          step(flight,launchInput(flight));
+          if(readyToFly(flight)){stage="guide";syncUI()}
+        }else{
+          const controls=input.read();
+          if(stage==="guide"&&(hasFlightInput(controls)||flight.grounded)){stage="free";syncUI()}
+          step(flight,controls);
+        }
+        acc-=1/120;
+      }
       draw(dt);audio.update(flight,prefs);frame++;
     }
     requestAnimationFrame(loop);
   }
-  draw(0);$("boot").hidden=true;requestAnimationFrame(loop);
-  return {getState:()=>({mode:"parasailing",paused,flight:{...flight,wind:{...flight.wind}},
+  syncUI();draw(0);$("boot").hidden=true;requestAnimationFrame(loop);
+  return {getState:()=>({mode:"parasailing",stage,paused,flight:{...flight,wind:{...flight.wind}},
     terrain:{sampleHeight:ground(flight.x,flight.z),region:regions[district(flight.x,flight.z)[0]][0]},
     atmosphere:{drawDistance:camera.far},render:{frame,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
     dispose(){disposed=true;listeners.abort();input.dispose();audio.dispose();renderer.dispose()}};

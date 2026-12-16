@@ -135,3 +135,26 @@ for(const pitch of [-1.53,-.2,.7]){
  assert.ok(rig.root.getObjectByName("Wingsuit").visible);
  rig.dispose();
 }
+
+// Replay the same commands as Play. Never replace the body on handoff.
+const {launchInput,readyToFly,hasFlightInput}=await import("../src/parasail/launch.js");
+const auto=spawn();
+let leap=0,spread=0;
+while(!readyToFly(auto)&&auto.elapsed<8){
+ step(auto,launchInput(auto));
+ if(!leap&&!auto.grounded){leap=auto.elapsed;assert.ok(auto.vy>0&&auto.jumping)}
+ if(!spread&&auto.mode==="wingsuit")spread=auto.elapsed;
+}
+assert.ok(leap>1.9&&leap<2.4&&spread>3.4&&spread<4);
+assert.ok(readyToFly(auto)&&auto.elapsed<6.5);
+console.log("Automatic jump, suit and handoff seconds",leap,spread,auto.elapsed);
+const neutral={lift:0,turn:0};
+assert.ok(!hasFlightInput(neutral));
+for(const control of [{turn:1},{turn:-1},{lift:1},{lift:-1},{toggle:true},{brake:true},{collapse:true}]){
+ assert.ok(hasFlightInput({...neutral,...control}));
+}
+for(let i=0;i<3600;i++)step(auto,neutral);
+assert.ok(auto.mode==="wingsuit"&&auto.glide>500);
+const before={...auto};
+step(auto,{lift:0,turn:1});
+assert.ok(auto.bank<0&&Math.hypot(auto.vx-before.vx,auto.vy-before.vy,auto.vz-before.vz)<1);

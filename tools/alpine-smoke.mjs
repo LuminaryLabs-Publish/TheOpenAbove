@@ -29,14 +29,22 @@ for(const mobile of [false,true]){
  const point=selector=>page.evaluate(sel=>{const b=document.querySelector(sel).getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2}},selector);
  const touch=async selectors=>session.send("Input.dispatchTouchEvent",{
    type:selectors.length?"touchStart":"touchEnd",touchPoints:await Promise.all(selectors.map(async(sel,id)=>({...await point(sel),id})))});
- if(mobile)await touch(["#up"]);else await page.keyboard.down("w");
- const launch=await step(21);
+ assert.equal((await step()).stage,"home");
+ await click("#help");assert.ok(await page.locator("#guide").isVisible());
+ await click("#guideBack");await click("#options");
+ await shot(mobile?"phone-options":"options");
+ await click("#prefsBack");await click("#play");
+ const launch=await step(22);
  assert.equal(launch.flight.mode,"fall");
- if(mobile)await touch([]);else await page.keyboard.up("w");
- assert.equal((await step(16)).flight.mode,"wingsuit");
+ await shot(mobile?"phone-jump":"jump");
+ await step(40);
+ assert.equal((await step()).stage,"guide");
+ assert.ok(await page.locator("#hint.show").isVisible());
+ await shot(mobile?"phone-guide":"guide");
  if(mobile)await touch(['#dive','[data-control="left"]']);
  else for(const k of ["Space","a"])await page.keyboard.down(k);
  const result=await step(18);
+ assert.equal(result.stage,"free");
  assert.equal(result.flight.mode,"fall");assert(result.flight.vy<0&&result.flight.yaw<0);
  await shot(mobile?"phone":"desktop");
  if(mobile)await touch([]);else for(const k of ["Space","a"])await page.keyboard.up(k);

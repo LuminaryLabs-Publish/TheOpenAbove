@@ -2,26 +2,87 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Open Above</title><link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#13283b;color:white;font:16px system-ui;touch-action:none;user-select:none}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#13283b;color:#fff;font:16px system-ui,sans-serif;touch-action:none;user-select:none}
 #game{display:block;width:100vw;height:100dvh;outline:none}
-#boot,#hint,#menu{position:fixed;bottom:9%;left:50%;transform:translateX(-50%);text-align:center}
-#hint{bottom:3%;font-weight:500;text-shadow:0 1px 6px #000;letter-spacing:.05em;white-space:nowrap;background:#091b2b77;border-radius:30px;padding:10px 20px;pointer-events:none}
-kbd,button,select{border:1px solid #ffffff60;background:#102232a8;color:white;border-radius:10px;padding:9px 15px;font:inherit}
-kbd{padding:2px 8px;margin:0 4px}button{cursor:pointer;touch-action:none}button:hover,.active{background:#247281}
-#menu{max-height:94dvh;overflow:auto;touch-action:pan-y;width:min(90vw,420px);bottom:50%;transform:translate(-50%,50%);background:#0c1b27ed;padding:24px;border-radius:18px;line-height:1.8}
-#menu button{margin:4px}h1{margin:0;font-size:26px}
+button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation;min-height:44px}
+button:focus-visible,select:focus-visible{outline:3px solid #ffbf80;outline-offset:3px}
+button:hover,.active{background:#ffffff21}
+#boot,#hint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+#home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 8vw;background:linear-gradient(90deg,#081e32d4,rgba(9,32,47,.49) 32%,transparent 72%);transition:opacity .36s}
+#home.leaving{opacity:0;pointer-events:none}
+h1{font:normal clamp(52px,min(8vw,15vh),150px)/.91 Georgia,serif;letter-spacing:-.055em;margin:0 0 .55em;text-shadow:0 2px 26px #0b233344}
+h1 em{display:block;font-weight:400}
+.mark{width:clamp(62px,7vw,105px);margin-bottom:clamp(13px,3vh,32px)}
+#play{background:#fffbf2;color:#112839;border-radius:60px;width:clamp(206px,21vw,285px);font-weight:650;font-size:18px;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;gap:12px;height:clamp(48px,7vh,62px);box-shadow:0 5px 28px #11283825}
+#play:hover{background:#ffddaf}
+#home nav{display:flex;gap:12px;margin:14px 0 0 -10px}
+nav button{display:flex;align-items:center;gap:8px;padding:0 10px;font-weight:500;border-radius:10px;text-shadow:0 1px 6px #132333}
+nav svg{width:19px;stroke:currentColor;stroke-width:1.6;fill:none}
+#sheet{position:fixed;inset:0;display:grid;place-items:center;background:#05172666;backdrop-filter:blur(7px)}
+.panel{width:min(92vw,440px);max-height:92dvh;overflow:auto;touch-action:pan-y;background:#102839f2;border:1px solid #ffffff38;border-radius:24px;padding:clamp(16px,4vh,30px);box-shadow:0 16px 60px #00152a45}
+h2{font:normal 34px Georgia,serif;margin:0 0 18px}
+.panel button,.panel select,#touch button{border-radius:12px;background:#ffffff12;padding:10px 13px;border:1px solid #ffffff24}
+.panel button:hover,#touch .active{background:#ffffff32}
+.panel button{width:100%;margin-top:8px}
+.panel button.primary{background:#fff9ed;color:#112839;font-weight:650}
+.panel label,dl div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #ffffff1c}
+.panel select{background:#1c394d;max-width:65%}
+.pair{display:flex;gap:8px}
+#guideBack,#prefsBack{position:sticky;bottom:0;box-shadow:0 6px 14px #102839}
+dl{margin:0}dd{margin:0;color:#d6e4eb;text-align:right}dt{font-weight:600}
+p{color:#d6e4eb;line-height:1.5;font-size:15px}
+#hint{pointer-events:none;opacity:0;transition:opacity .36s;width:100%;text-shadow:0 2px 8px #061729,0 0 32px #061729;font-size:clamp(20px,3.2vw,46px);font-weight:700;letter-spacing:.16em}
+#hint.show{opacity:1}
+#hint.show span{animation:breathe 1.7s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.62}}
 #touch,.mobile{display:none}
-@media(pointer:coarse),(max-width:700px){#touch{display:flex;position:fixed;bottom:4%;left:2%;right:2%;justify-content:space-between}#touch div{max-width:47%;display:grid;grid-template-columns:1fr 1fr;gap:5px}#touch button{padding:11px 9px}.desktop{display:none}.mobile{display:inline}#hint{bottom:31%}}
+@media(pointer:coarse),(max-width:700px){
+ #touch{display:flex;position:fixed;bottom:max(4%,env(safe-area-inset-bottom));left:2%;right:2%;justify-content:space-between}
+ #touch div{max-width:48%;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ #touch button{padding:10px 6px;background:#102637bc;touch-action:none;font-size:14px}
+ .desktop{display:none}.mobile{display:inline}
+}
+@media(max-aspect-ratio:9/10){
+ #home{align-items:center;padding:7dvh 0 3dvh;background:linear-gradient(#071f39c9,transparent 46%,transparent 58%,#081f35bf)}
+ h1{text-align:center;font-size:min(16vw,9dvh);margin-bottom:auto}
+ .mark{width:64px;margin-bottom:12px}
+ #home nav{margin:6px 0 0}
+}
+@media(max-height:480px){.mark{display:none}h1{font-size:13vh;margin-bottom:5vh}#home nav{margin-top:4px}}
+body.reduced *{animation:none!important;transition:none!important}
 </style></head><body>
-<canvas id="game" tabindex="-1" aria-label="The Open Above. Hold W to run, Escape for controls."></canvas>
+<canvas id="game" tabindex="-1" aria-label="The Open Above. Escape for the pause menu."></canvas>
 <div id="boot"><span id="bootMessage">The Open Above</span><button id="bootRetry" hidden>Retry</button></div>
-<div id="hint" hidden><span class="desktop">Hold <kbd>W</kbd> to run</span><span class="mobile">Hold Run to launch</span></div>
-<div id="touch"><div><button data-control="left">←</button><button data-control="right">→</button><button data-control="up" id="up">Run</button><button data-control="down">↓</button></div>
-<div><button id="cut">Chute</button><button data-control="brake" id="brake">Sprint</button><button data-control="tuck" id="dive">Jump</button><button id="settings">Pause</button></div></div>
-<section id="menu" hidden><h1>The Open Above</h1>
-<p>W / S · Run and reverse, pull up and dive<br>A / D · Turn or bank<br>Space · Jump or tuck &nbsp; Shift · Sprint or flare<br>C · Canopy &nbsp; V · Camera<br>Drag to look around · R to return to summit</p>
-<div><select id="region" aria-label="Region"></select> <button id="airdrop">Air start</button></div>
-<div><select aria-label="Pilot" id="pilot"></select> <select aria-label="Canopy" id="wing"></select> <select aria-label="Trim" id="trim"></select></div>
-<button id="paraglider">Paraglider</button><button id="weather">Weather</button>
-<button id="mute">Mute</button><button id="motion">Reduce motion</button><br><button id="return">Return to summit</button><button id="resume">Resume</button></section>
+<main id="home" hidden>
+<svg class="mark" viewBox="0 0 96 34" aria-hidden="true"><circle cx="58" cy="10" r="9" fill="#ffca89"/><path d="M1 31 20 19 28 23 44 6 66 29 76 20 95 31 M30 31 44 16 51 23" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+<h1>The Open <em>Above</em></h1>
+<button id="play"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path fill="currentColor" d="M1 1Q1 0 3 1L13 7Q14 8 13 9L3 15Q1 16 1 15Z"/></svg>Play</button>
+<nav><button id="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 2v2"/></svg>Help</button>
+<button id="options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Settings</button></nav>
+</main>
+<div id="hint" aria-hidden="true"><span class="desktop">WASD TO FLY</span><span class="mobile">HOLD TO STEER</span></div>
+<div id="touch" hidden><div><button data-control="left" aria-label="Bank left">←</button><button data-control="right" aria-label="Bank right">→</button><button data-control="up" id="up">Pull</button><button data-control="down">↓</button></div>
+<div><button id="cut">Chute</button><button data-control="brake" id="brake">Flare</button><button data-control="tuck" id="dive">Dive</button><button id="settings">Pause</button></div></div>
+<button id="launchPause" hidden style="position:fixed;right:16px;top:14px;background:#10263799;border-radius:16px;padding:0 15px">Pause</button>
+<div id="sheet" hidden>
+<section class="panel" id="menu" hidden><h2>Paused</h2>
+<button class="primary" id="resume">Resume</button><div class="pair"><button id="pauseHelp">Help</button><button id="pauseOptions">Settings</button></div>
+<button id="return">Return to summit</button></section>
+<section class="panel" id="guide" hidden><h2>How to fly</h2>
+<p>Play starts the run and jump. Once the suit opens, dive to build speed, then pull up to climb.</p>
+<dl><div><dt>W / S</dt><dd>Pull up / dive</dd></div><div><dt>A / D</dt><dd>Bank left / right</dd></div><div><dt>Space</dt><dd>Tuck / fold canopy</dd></div><div><dt>Shift</dt><dd>Flare</dd></div><div><dt>C</dt><dd>Deploy / cut canopy</dd></div><div><dt>V / drag</dt><dd>Switch view / look</dd></div><div><dt>R / Esc</dt><dd>Restart / pause</dd></div></dl>
+<p>On touchscreens, hold the arrows to steer. Tap Chute to deploy and Cut to return to the suit.</p>
+<button class="primary" id="guideBack">Back</button></section>
+<section class="panel" id="preferences" hidden><h2>Settings</h2>
+<label>Sound<button id="mute" style="width:60%;margin:0">Mute</button></label>
+<label>Graphics<select id="quality"><option value="1.6">High</option><option value="1">Balanced</option><option value=".75">Performance</option></select></label>
+<label>Motion<button id="motion" style="width:60%;margin:0">Reduce motion</button></label>
+<label>Pilot<select id="pilot"></select></label><label>Canopy<select id="wing"></select></label><label>Trim<select id="trim"></select></label>
+<button id="weather">Weather · Auto</button>
+<label>Region<select id="region"></select></label>
+<div class="pair"><button id="airdrop">Air start</button><button id="paraglider">Paraglider</button></div>
+<button class="primary" id="prefsBack">Back</button></section>
+</div>
 <script type="module" src="./src/main.js"></script></body></html>
