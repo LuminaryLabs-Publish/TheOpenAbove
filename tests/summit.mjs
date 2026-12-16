@@ -158,3 +158,29 @@ assert.ok(auto.mode==="wingsuit"&&auto.glide>500);
 const before={...auto};
 step(auto,{lift:0,turn:1});
 assert.ok(auto.bank<0&&Math.hypot(auto.vx-before.vx,auto.vy-before.vy,auto.vz-before.vz)<1);
+
+{
+// Measure manual response from the same summit handoff, before terrain contact.
+const handoff=spawn();
+while(!readyToFly(handoff)&&handoff.elapsed<8)step(handoff,launchInput(handoff));
+function command(body,frames,input){
+ for(let i=0;i<frames;i++)step(body,{...neutral,...input});
+ return body;
+}
+const dive=command({...handoff},60,{lift:-1});
+assert.ok(dive.pitch < -1.2);
+command(dive,780,{lift:-1});
+assert.ok(dive.vy < -100 && !dive.grounded);
+const tuck=command({...handoff},840,{collapse:true});
+assert.ok(tuck.vy < dive.vy-15);
+const entry=tuck.airspeed;
+command(tuck,120,{lift:1});
+assert.ok(tuck.pitch>.6 && tuck.vy>0 && tuck.airspeed<entry);
+const bank=command({...handoff},60,{turn:1});
+assert.ok(bank.course>.75 && bank.airspeed>handoff.airspeed*.9);
+command(bank,30,{turn:-1});
+assert.ok(bank.bank>1);
+const gust=command({...handoff,wind:{...handoff.wind,x:handoff.wind.x-5}},1,{});
+const still=command({...handoff},1,{});
+assert.ok(gust.vx-still.vx>2.5 && gust.vx-still.vx<5);
+}

@@ -82,12 +82,12 @@ function controls(active){
   }
   $("cut").addEventListener("click",()=>{if(active()){toggle=true;$("game").focus()}},{signal:listeners.signal});
   function consume(){const value=toggle;toggle=false;return value}
-  return {get touch(){return touch},clear:blur,read:()=>({
+  return {get touch(){return touch},clear:blur,read:grounded=>({
     toggle:consume(),
     turn:Number(keys.has("KeyD")||keys.has("ArrowRight")||pointer.has("right"))-
       Number(keys.has("KeyA")||keys.has("ArrowLeft")||pointer.has("left")),
-    lift:Number(keys.has("KeyW")||keys.has("ArrowUp")||pointer.has("up"))-
-      Number(keys.has("KeyS")||keys.has("ArrowDown")||pointer.has("down")),
+    lift:Number(keys.has(grounded?"KeyW":"KeyS")||keys.has(grounded?"ArrowUp":"ArrowDown")||pointer.has("up"))-
+      Number(keys.has(grounded?"KeyS":"KeyW")||keys.has(grounded?"ArrowDown":"ArrowUp")||pointer.has("down")),
     brake:keys.has("ShiftLeft")||keys.has("ShiftRight")||pointer.has("brake"),
     collapse:keys.has("Space")||pointer.has("tuck")
   }),dispose(){
@@ -160,7 +160,7 @@ export function startParasail(){
     const started=stage!=="home";
     const intro=started?(stage==="launch"&&!reduced?1-THREE.MathUtils.smoothstep(flight.elapsed,0,1.4):0):1;
     const aim=intro*(reduced?0:.065*Math.sin(flight.elapsed*.28))+flight.yaw+orbit-(reduced?0:flight.bank*.14);
-    yawView=dt&&prefs.look&&!prefs.reduced?yawView+(aim-yawView)*(1-Math.exp(-7*dt)):aim;
+    yawView=dt&&prefs.look&&!prefs.reduced?yawView+(aim-yawView)*(1-Math.exp(-(flight.mode==="wingsuit"||flight.mode==="fall"?14:7)*dt)):aim;
     const suit=suitActive(flight),near=prefs.reduced?0:flight.near;
     const reach=flight.inflation;
     const wide=Math.max(14.65,10.5/camera.aspect);
@@ -171,7 +171,7 @@ export function startParasail(){
     const portrait=camera.aspect<=.9;
     const offset=portrait?0:-intro*camera.aspect*.29*viewDistance;
     // Follow the velocity in a dive. Keep the horizon readable when pulling up.
-    const tilt=suit?clamp(flight.pitch,-1,.42):0;
+    const tilt=suit?clamp(flight.pitch,-1.29,.61):0;
     const elevation=vertical+(flight.grounded?.21:.34-.88*tilt-.08*near);
     const back=viewDistance*Math.cos(elevation)*(1-reach)+viewDistance*reach;
     const up=(.38+viewDistance*Math.sin(elevation))*(1-reach)+(4+viewDistance*.22)*reach;
@@ -186,7 +186,13 @@ export function startParasail(){
       camera.position.set(flight.x,flight.y+(flight.grounded?.95:.4),flight.z);
       camera.rotation.set(tilt-vertical,-yawView,-flight.bank*.24,"YXZ");
     }
+    const rush=suit&&!reduced?THREE.MathUtils.smoothstep(-flight.vy,19,102):0;
     if(!reduced){
+      // Bounded, time-based airframe vibration. No accumulated camera drift.
+      const t=flight.elapsed;
+      camera.rotateX(rush*(.008*Math.sin(61*t)+.004*Math.sin(97*t)));
+      camera.rotateY(rush*.006*Math.sin(51*t));
+      camera.rotateZ(rush*.009*Math.sin(37*t));
       const amp=flight.kick/.18,impulse=amp*amp*Math.cos((.18-flight.kick)*61);
       camera.translateZ(.27*impulse);
       camera.rotateZ(.021*impulse);
@@ -196,7 +202,7 @@ export function startParasail(){
     }
     sky.position.copy(camera.position);
     const speedBlend=THREE.MathUtils.smoothstep(Math.hypot(flight.horizontalSpeed,flight.vy),29,137);
-    const targetFov=67+(started&&!prefs.reduced?16*speedBlend+9*near+
+    const targetFov=67+(started&&!prefs.reduced?16*speedBlend+9*near+10*rush+
       4*Math.min(1,flight.recoveryLift/.5):0);
     camera.fov+=dt?(targetFov-camera.fov)*(1-Math.exp(-4*dt)):targetFov-camera.fov;
     camera.updateProjectionMatrix();
@@ -325,7 +331,7 @@ export function startParasail(){
           step(flight,launchInput(flight));
           if(readyToFly(flight)){stage="guide";syncUI()}
         }else{
-          const controls=input.read();
+          const controls=input.read(flight.grounded);
           if(stage==="guide"&&(hasFlightInput(controls)||flight.grounded)){stage="free";syncUI()}
           step(flight,controls);
         }

@@ -69,11 +69,14 @@ try {
   await page.keyboard.down("d");await flyFor(.4);await page.keyboard.up("d");
   assert.equal((await state()).stage,"free");
   assert.equal(await page.locator("#hint").getAttribute("aria-hidden"),"true");
-  await page.keyboard.down("Space");await flyFor(7);
+  await page.keyboard.down("w");await flyFor(.65);
+  assert.ok((await state()).flight.pitch < -1.1);
+  await page.keyboard.up("w");
+  await page.keyboard.down("Space");await flyFor(6.35);
   const dive=await state();
   assert.equal(dive.flight.mode,"fall");assert.ok(dive.flight.vy<0);
   assert.ok(dive.flight.pitch<-1.45&&!("energy" in dive.flight));
-  await page.keyboard.up("Space");await page.keyboard.down("w");
+  await page.keyboard.up("Space");await page.keyboard.down("s");
   await flyFor(1.6);
   const low=await state();
   await flyFor(2.2);
@@ -81,7 +84,7 @@ try {
   assert.equal(recovery.flight.mode,"wingsuit");
   assert.ok(recovery.flight.y>low.flight.y&&recovery.flight.airspeed<dive.flight.airspeed);
   await page.screenshot({path:"artifacts/recovery.jpg"});
-  await page.keyboard.up("w");await page.keyboard.press("c");await flyFor(1.8);
+  await page.keyboard.up("s");await page.keyboard.press("c");await flyFor(1.8);
   assert.equal((await state()).flight.mode,"glide");
   await page.keyboard.down("Space");await flyFor(.8);
   assert.ok((await state()).flight.canopyCollapse>.7);

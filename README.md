@@ -2,11 +2,11 @@
 
 [Fly from the summit](https://luminarylabs-publish.github.io/TheOpenAbove/)
 
-Select Play to sprint off the summit, dive and settle into a glide. When the prompt appears, use WASD or hold a touch control to take over. Hold Space to tuck into a dive, then release and pull up with W. Your speed pays for the climb. There are no objectives, scores or saved routes.
+Select Play to sprint off the summit, dive and settle into a glide. When the prompt appears, use WASD or hold a touch control to take over. Press W to dive or hold Space for a tighter tuck. Release the tuck and pull up with S. Your speed pays for the climb. There are no objectives, scores or saved routes.
 
 | Input | Ground | Air |
 |---|---|---|
-| W / S | Run / reverse | Pull up / dive |
+| W / S | Run / reverse | Dive / pull up |
 | A / D | Turn | Bank |
 | Shift | Sprint | Flare |
 | Space | Jump | Tuck or collapse canopy |

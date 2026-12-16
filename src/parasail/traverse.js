@@ -19,6 +19,7 @@ export function airStart(id){
 }
 // Mutate one live body at 120 Hz. No awards, records or stored trajectories.
 export function step(s,c,d=1/120){
+ const previous=s.wind;
  const w=s.wind=air(s.x,s.y,s.z,s.elapsed+=d);
  s.kick=Math.max(0,s.kick-d);s.impact=Math.max(0,s.impact-d);
  const edge=c.collapse&&!s.held;s.held=c.collapse;
@@ -52,27 +53,39 @@ export function step(s,c,d=1/120){
  const tuck=!canopy&&(c.collapse&&!s.jumping||s.launch<1.5);
  if(!c.collapse)s.jumping=false;
  if(!canopy)s.mode=tuck?"fall":"wingsuit";
+ // Couple to changes in local wind, never add the same steady wind twice.
+ const manual=!c.automatic&&!canopy&&s.launch>=2.1;
+ if(manual){
+  const response=tuck?.28:.72;
+  s.vx+=(w.x-previous.x)*response;
+  s.vy+=(w.y-previous.y)*response;
+  s.vz+=(w.z-previous.z)*response;
+ }
  const ax=s.vx-w.x,az=s.vz-w.z,ay=s.vy-w.y;
  const horizontal=hypot(ax,az),v=hypot(horizontal,ay);
  const pitch=atan2(ay,horizontal),loading=clamp((v-9)/27);
  const pull=s.launch<2.1&&!canopy?0:c.lift;
  s.pullBack=pull;
- s.bank+=(-c.turn*(canopy?.65:1.32)-s.bank)*d*6;
- s.yaw-=s.bank*d*(canopy?.87:clamp(74/(v+14),.43,1.5));
+ s.bank+=(-c.turn*(canopy?.65:1.32)-s.bank)*d*(manual?15:6);
+ s.yaw-=s.bank*d*(canopy?.87:clamp(112/(v+14),.68,1.85));
  // Near vertical, horizontal airflow cannot reliably define a heading.
  const heading=horizontal<.5?s.yaw:atan2(ax,-az);
  const slip=atan2(sin(s.yaw-heading),cos(s.yaw-heading));
- const course=heading+slip*d*(tuck?1.7:4.2);
+ const course=heading+slip*d*(manual?(tuck?7:12):tuck?1.7:4.2);
  s.course=course;
  const flare=!!c.brake&&!tuck;
  const aim=tuck?-1.535:canopy?-.19+.14*pull+.13*Number(flare):
-   -.16+pull*(pull<0?1.14:.19+.99*clamp((v-34)/45))+.32*Number(flare);
+   -.16+pull*(pull<0?1.26:.19+.99*clamp((v-34)/45))+.32*Number(flare);
  const authority=canopy?1:loading;
- const angle=pitch+clamp((aim-pitch)*2.6,-1.9,1.45)*d*authority;
- const drag=canopy?.00068+.00532*s.inflation**2:tuck?.00043:.00068+.00014*s.bank**2;
+ const angle=pitch+(manual?clamp((aim-pitch)*5.6,-3.9,2.85):
+   clamp((aim-pitch)*2.6,-1.9,1.45))*d*authority;
+ const drag=canopy?.00068+.00532*s.inflation**2:tuck?(manual?.00032:.00043):.00068+.00014*s.bank**2;
  // Redirect airspeed with lift. Gravity and drag alone change its magnitude.
  s.recoveryLift=canopy?0:clamp((angle-pitch)/d)*loading;
- const speed=clamp(v+d*(-9.81*sin(angle)*authority-drag*v*v-(flare?.38*v:0)),0,203);
+ // Arcade gravity ramps up in a committed dive, then releases on pullout.
+ const steep=manual&&(tuck||pull<0)?clamp((-sin(angle)-.42)/.56):0;
+ const gravity=9.81+steep*(tuck?9:7);
+ const speed=clamp(v+d*(-gravity*sin(angle)*authority-drag*v*v-(flare?.38*v:0)),0,203);
  const planar=cos(angle)*speed;
  s.vx=w.x+sin(course)*planar;s.vz=w.z-cos(course)*planar;
  s.vy=w.y+sin(angle)*speed-9.81*d*(1-authority);
