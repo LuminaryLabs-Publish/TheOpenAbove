@@ -139,7 +139,7 @@ export function landscape(scene){
  }
  return refresh;
 }
-// Wind-blown snow, dust and exhaust puffs. Each sample lives in world coordinates.
+// Wind-blown snow and dust. Each sample lives in world coordinates.
 export function particles(scene){
  const n=1200,points=[],pos=new T.BufferAttribute(new Float32Array(n*3),3),sizes=new T.BufferAttribute(new Float32Array(n*2),2);
  const g=new T.BufferGeometry();g.setAttribute("position",pos);g.setAttribute("life",sizes);
@@ -153,13 +153,6 @@ export function particles(scene){
   mesh.visible=!reduced;if(reduced){points.length=0;return}
   if(s.elapsed<prev)points.length=0;prev=s.elapsed;
   const emit=(x,y,z,r,t,a)=>points.push({x,y,z,r,t,life:t,a,wind:s.wind});
-  if(s.throttle>.02)for(const sign of [-1,1]){
-   rig.arms[0].parent.localToWorld(tip.set(sign*.237,-.3,.294));
-   const count=Math.ceil(dt*95);
-   for(let i=0;i<count;i++){
-    const f=dt*i/count;emit(tip.x-f*s.vx,tip.y-f*s.vy,tip.z-f*s.vz,.15,4,.6*s.throttle);
-   }
-  }
   const [id]=district(s.x,s.z);
   if(s.y>regions[id][3]&&s.y<6200)for(let i=0;i<dt*140;i++)emit(s.x+Math.random()*26-13,s.y+Math.random()*9-3,s.z+Math.random()*24-12,.035,1,.85);
   if(s.grounded&&s.speed>2||!s.grounded&&s.glide<6||s.impact>.28){

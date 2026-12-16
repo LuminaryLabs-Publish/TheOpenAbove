@@ -34,12 +34,12 @@ for(const mobile of [false,true]){
  assert.equal(launch.flight.mode,"fall");
  if(mobile)await touch([]);else await page.keyboard.up("w");
  assert.equal((await step(16)).flight.mode,"wingsuit");
- if(mobile)await touch(['[data-control="jet"]','#up','[data-control="left"]']);
- else for(const k of ["j","w","a"])await page.keyboard.down(k);
+ if(mobile)await touch(['#dive','[data-control="left"]']);
+ else for(const k of ["Space","a"])await page.keyboard.down(k);
  const result=await step(18);
- assert.equal(result.flight.mode,"jet");assert(result.flight.vy>0&&result.flight.yaw<0);
+ assert.equal(result.flight.mode,"fall");assert(result.flight.vy<0&&result.flight.yaw<0);
  await shot(mobile?"phone":"desktop");
- if(mobile)await touch([]);else for(const k of ["j","w","a"])await page.keyboard.up(k);
+ if(mobile)await touch([]);else for(const k of ["Space","a"])await page.keyboard.up(k);
  await click("#cut");assert.equal((await step(16)).flight.mode,"glide");
  await click("#cut");assert.equal((await step()).flight.mode,"wingsuit");
  console.log({mobile,frame:result.render.frame,errors});

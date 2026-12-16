@@ -19,7 +19,7 @@ export function slipstream(scene){
   const ends=[new THREE.Vector3(),new THREE.Vector3()],point=new THREE.Vector3();
   let head=0,count=0,previous=-1;
   return function update(f,rider,reduced){
-    const t=f.elapsed,jet=f.mode==="jet";
+    const t=f.elapsed;
     trails.visible=!!(suitActive(f)&&!reduced&&t>0&&f.mode!=="fall");
     if(!trails.visible||t<previous||t-previous>.3)count=0;
     if(!trails.visible||previous===t)return;
@@ -27,21 +27,16 @@ export function slipstream(scene){
     const arms=rider.arms;
     for(let side=0;side<2;side++){
       const tip=ends[side];
-      if(jet){
-        tip.set(side?.237:-.237,-.28,.294);
-        arms[side].parent.localToWorld(tip);
-      }else{
-        tip.set(0,.58,0);
-        arms[side].localToWorld(tip);
-      }
+      tip.set(0,.58,0);
+      arms[side].localToWorld(tip);
     }
     head=(head+1)%size;
     const sample=history[head];
     sample.t=t;sample.left.copy(ends[0]);sample.right.copy(ends[1]);
     sample.wind.set(f.wind.x,f.wind.y,f.wind.z);
     count=Math.min(size,count+1);
-    const life=f.burst>0?.36:jet?.23:.15;
-    const gain=jet?.92:.14+.27*f.near+.18*Math.abs(f.bank);
+    const life=.15;
+    const gain=.14+.27*f.near+.18*Math.abs(f.bank);
     let n=0;
     for(let j=1;j<count;j++){
       const a=history[(head-j+1+size)%size],b=history[(head-j+size)%size];
@@ -50,7 +45,7 @@ export function slipstream(scene){
         const age=t-node.t,opacity=gain*(1-age/life)**2;
         point.copy(node[side]).addScaledVector(node.wind,age);
         positions.setXYZ(n,point.x,point.y,point.z);
-        colors.setXYZ(n++,opacity*(jet?.24:.87),opacity*.9,opacity);
+        colors.setXYZ(n++,opacity*.87,opacity*.9,opacity);
       }
     }
     geo.setDrawRange(0,n);

@@ -82,13 +82,13 @@ function controls(active){
   $("cut").addEventListener("click",()=>{if(active()){toggle=true;$("game").focus()}},{signal:listeners.signal});
   function consume(){const value=toggle;toggle=false;return value}
   return {get touch(){return touch},clear:blur,read:()=>({
-    toggle:consume(),jet:keys.has("KeyJ")||pointer.has("jet"),
+    toggle:consume(),
     turn:Number(keys.has("KeyD")||keys.has("ArrowRight")||pointer.has("right"))-
       Number(keys.has("KeyA")||keys.has("ArrowLeft")||pointer.has("left")),
     lift:Number(keys.has("KeyW")||keys.has("ArrowUp")||pointer.has("up"))-
       Number(keys.has("KeyS")||keys.has("ArrowDown")||pointer.has("down")),
     brake:keys.has("ShiftLeft")||keys.has("ShiftRight")||pointer.has("brake"),
-    collapse:keys.has("Space")||pointer.has("boost")
+    collapse:keys.has("Space")||pointer.has("tuck")
   }),dispose(){
     listeners.abort();removeEventListener("keydown",kd);removeEventListener("keyup",ku);removeEventListener("blur",blur);
   }};
@@ -186,13 +186,13 @@ export function startParasail(){
       camera.translateZ(.27*impulse);
       camera.rotateZ(.021*impulse);
       camera.rotateX(-.044*impulse);
-      const kick=flight.throttle*.0015+Math.min(1,flight.airspeed/150)*.001;
+      const kick=Math.min(1,flight.airspeed/150)*.001;
       camera.rotateX(Math.sin(flight.elapsed*47)*kick+(flight.grounded?.00065*flight.speed*Math.sin(flight.phase*2):0));
     }
     sky.position.copy(camera.position);
     const speedBlend=THREE.MathUtils.smoothstep(Math.hypot(flight.horizontalSpeed,flight.vy),29,137);
     const targetFov=67+(started&&!prefs.reduced?16*speedBlend+9*near+
-      (flight.throttle*4)+4*Math.min(1,flight.recoveryLift/.5):0);
+      4*Math.min(1,flight.recoveryLift/.5):0);
     camera.fov+=dt?(targetFov-camera.fov)*(1-Math.exp(-4*dt)):targetFov-camera.fov;
     camera.updateProjectionMatrix();
     for(const zone of layers){
@@ -205,7 +205,8 @@ export function startParasail(){
     renderer.render(scene,camera);
     $("hint").hidden=paused||flight.water||!flight.grounded||flight.speed!==0;
     const label=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
-    label("up",flight.grounded?"Run":"Pull");label("dive",flight.grounded?"Jump":"Dive");
+    label("up",flight.grounded?"Run":"Pull");label("dive",flight.grounded?"Jump":flight.inflation?"Fold":"Dive");
+    label("brake",flight.grounded?"Sprint":"Flare");
     label("cut",flight.grounded?"View":flight.inflation?"Cut":"Chute");
   }
   const canvas=$("game"),listeners=new AbortController();

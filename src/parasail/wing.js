@@ -20,21 +20,6 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
   const root=new THREE.Group(),rider=new THREE.Group();
   root.add(rider);rider.scale.setScalar(1.2);
   const shell=new THREE.MeshPhongMaterial({vertexColors:true,specular:0x536078,shininess:21});
-  // Charge is visible on five light pipes cast into the reserve casing.
-  const charge={value:1};
-  shell.onBeforeCompile=shader=>{
-    shader.uniforms.charge=charge;
-    shader.vertexShader="varying float battery;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
-      #include <begin_vertex>
-      battery=position.z>.398 && color.g>.85 && color.r<.6 ? position.y : 0.;
-    `);
-    shader.fragmentShader="uniform float charge; varying float battery;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
-      float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-      outgoingLight+=edge*vec3(.075,.142,.2);
-      if(battery>.3)outgoingLight=mix(vec3(.012,.034,.044),vec3(.14,1.9,2.6),step(battery,.33+.27*charge));
-      #include <opaque_fragment>
-    `);
-  };
   function part(name){
     const {vertices,faces,colors,origin}=art.parts[name];
     const geometry=new THREE.BufferGeometry();
@@ -60,36 +45,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
   const legs=["L","R"].map(s=>part("Leg"+s).add(part("Shin"+s)));
   rider.add(part("Pilot"),...arms,...legs);
   const fabricPose=suitFabric(rider,arms,legs,palette);
-  const jets=[-1,1].map(sign=>{
-    const nozzle=new THREE.Mesh(new THREE.ConeGeometry(.085,1,10,12).translate(0,.5,0),
-      new THREE.MeshBasicMaterial({color:0x74edff,transparent:true,opacity:.92,blending:THREE.AdditiveBlending,depthWrite:false}));
-    nozzle.material.onBeforeCompile=shader=>{
-      shader.vertexShader="varying float lengthwise;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n lengthwise=position.y; transformed.xz*=1.+.14*sin(position.y*28.);");
-      shader.fragmentShader="varying float lengthwise;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
-        outgoingLight=mix(vec3(1.1,2.,2.2),vec3(.01,.52,1.2),smoothstep(.03,.36,lengthwise));
-        diffuseColor.a*=1.-smoothstep(.19,.97,lengthwise);
-        #include <opaque_fragment>
-      `);
-    };
-    nozzle.rotation.x=Math.PI;
-    nozzle.position.set(sign*.237,.212,.294);
-    rider.add(nozzle);return nozzle;
-  });
-  const gear=flightGear(rider,arms,legs);
-  const foils=[-1,1].map(sign=>{
-    const pivot=new THREE.Group();pivot.position.set(.17*sign,.61,.36);rider.add(pivot);
-    const profile=new THREE.Shape();
-    profile.moveTo(0,0);profile.lineTo(.81,-.31);profile.lineTo(.86,-.46);
-    profile.lineTo(.28,-.4);profile.lineTo(0,-.3);profile.closePath();
-    const panel=new THREE.Mesh(new THREE.ExtrudeGeometry(profile,{depth:.035,bevelSize:.012,bevelThickness:.01,bevelSegments:2}),
-      new THREE.MeshStandardMaterial({color:0x293644,metalness:.64,roughness:.32}));
-    pivot.add(panel);pivot.scale.x=sign;
-    for(const [x,y,width,color] of [[.68,-.34,.043,0xff621a],[.77,-.38,.018,0x77faff]]){
-      const stripe=new THREE.Mesh(new THREE.BoxGeometry(width,.14,.064),new THREE.MeshBasicMaterial({color}));
-      stripe.position.set(x,y,.02);panel.add(stripe);
-    }
-    return pivot;
-  });
+  flightGear(rider,arms,legs);
   let fabric=wing.geometry.attributes.position;
   const rest=fabric.array.slice(),line=new THREE.BufferGeometry();
 
@@ -169,24 +125,26 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
       const r=obj.rotation;
       r.set(r.x+(x-r.x)*blend,r.y+(y-r.y)*blend,r.z+(z-r.z)*blend,order);
     };
-    frame++;equipment(state);charge.value=state.energy??1;
-    const free=state.mode==="fall",powered=state.mode==="jet",opening=state.mode==="opening";
+    frame++;equipment(state);
+    const free=state.mode==="fall",opening=state.mode==="opening";
     const flying=suitActive(state);
     const reach=state.inflation??1;
     rig.visible=wing.visible=reach>0;
-    gear(state,jets);
     wing.material.color.set(state.serial%2?"#b6ffff":"#ffffff");
     root.position.set(state.x,state.y,state.z);
-    root.rotation.set(0,-state.yaw,state.bank,"YXZ");
+    // The head follows air-relative velocity. Roll about the spine after pitching.
+    root.rotation.set(0,-(flying?state.course??state.yaw:state.yaw),flying?0:state.bank,"YXZ");
     const drift=Math.sin(state.elapsed*5);
-    pose(rider,flying?state.pitch-Math.PI/2:free?-1.16+.16*state.pitch+.05*drift:powered?state.pitch:opening?-.88*(1-reach):-state.pitch*.53,-state.sway*.44+.08*(state.rightBrake-state.leftBrake),flying?0:-state.sway);
+    const flightAngle=state.pitch-Math.PI/2;
+    pose(rider,flying?flightAngle:opening?flightAngle*(1-reach):-state.pitch*.53,
+      flying?-state.bank:-state.sway*.44+.08*(state.rightBrake-state.leftBrake),flying?0:-state.sway);
     rider.position.y=-.11*state.canopyCollapse-.06*(state.impact||0);
     rider.updateMatrix();
     wing.material.emissiveIntensity=.21+.16*state.pressure;
     for(const [i,leg] of legs.entries()){
       const sign=i?1:-1;
-      pose(leg,flying?.05+.045*sign*drift:(free?-.09:powered?.08:1.2*reach)+.09*sign*drift+.19*state.pitch,sign*.05,sign*(flying?(free?.14:.41):free?.34:powered?.19:.1));
-      leg.children[0].rotation.x=flying?.16-.08*sign*state.bank:(free?-.65:powered?-.18:-.83*reach)+.09*sign*drift;
+      pose(leg,flying?.05+.045*sign*drift:1.2*reach+.09*sign*drift+.19*state.pitch,sign*.05,sign*(flying?(free?.14:.41):.1));
+      leg.children[0].rotation.x=flying?.16-.08*sign*state.bank:-.83*reach+.09*sign*drift;
     }
     gust=.024+.085*(1-state.pressure)+.012*Math.min(6,Math.abs(state.wind?.updraft??0));
     const span=THREE.MathUtils.smoothstep(reach,.22,1),height=THREE.MathUtils.smoothstep(reach,0,.63);
@@ -205,8 +163,8 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     for(const [side,arm] of arms.entries()){
       const sign=side?1:-1;
       const brake=side?state.rightBrake:state.leftBrake;
-      const sweep=flying?(free?2.9:1.83+.14*sign*state.bank+.035*drift):free?1.68+.08*drift:powered?2.54:1.03+.91*(1-reach)+.72*brake;
-      pose(arm,flying?.06+.1*sign*state.bank:free?.22:powered?.21:-.08,.18*sign,-sign*sweep,"ZXY");
+      const sweep=flying?(free?2.9:1.83+.14*sign*state.bank+.035*drift):1.03+.91*(1-reach)+.72*brake;
+      pose(arm,flying?.06+.1*sign*state.bank:-.08,.18*sign,-sign*sweep,"ZXY");
       arm.updateMatrix();
       if(!rig.visible)continue;
       for(let k=0;k<8;k++){
@@ -221,13 +179,8 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
       }
     }
     const stride=Math.sin(state.phase||0),run=Math.min(1,Math.abs(state.speed||0)/7);
-    foils.forEach((foil,i)=>{
+    if(state.grounded)arms.forEach((arm,i)=>{
       const sign=i?1:-1;
-      const spread=flying&&!free?1:powered?.46:0;
-      foil.rotation.z+=(-sign*(1-spread)*1.12-foil.rotation.z)*blend;
-      foil.rotation.x=.18*state.bank*sign+.12*Math.sin(state.elapsed*3)*state.sway;
-      foil.scale.x=sign*(.56+.44*spread);
-      if(!state.grounded)return;
       const swing=sign*stride*run;
       legs[i].rotation.set(swing*.76+.12*run,0,.07*sign);
       legs[i].children[0].rotation.x=-Math.max(0,sign*Math.cos(state.phase))*.94*run;

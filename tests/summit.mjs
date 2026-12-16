@@ -11,11 +11,11 @@ run(2.15,{lift:1});assert.equal(s.mode,"fall");assert.ok(s.vz<-6);
 run(2);assert.equal(s.mode,"wingsuit");
 run(10,{collapse:true});assert.ok(s.vy<-82);
 const speed=s.airspeed;run(1.8,{lift:1});const low=s.y;
-run(3,{lift:1});assert.ok(s.y>low+100&&s.airspeed<speed&&s.energy===1);
-run(1,{jet:true});assert.ok(s.energy<1);
+run(3,{lift:1});assert.ok(s.y>low+100&&s.airspeed<speed);
+assert.ok(s.pitch>0);
 for(let i=0;i<120*100&&!s.grounded;i++)step(s,{lift:0,turn:0,collapse:true});
 assert.ok(s.grounded);assert.equal(s.y,ground(s.x,s.z)+1.04);
-run(.35,{jet:true,lift:1});assert.ok(!s.grounded&&s.vy>0);
+run(.35,{jet:true});assert.ok(s.grounded);
 const seen=new Set();
 for(let i=-20;i<20;i++){
  const z=i*32000;
@@ -53,24 +53,35 @@ assert.equal(entry.kick,0);
 for(let id=0;id<regions.length;id++){
  const body=airStart(id);
  assert.equal(district(body.x,body.z)[0],id);
- for(let n=0;n<480;n++)step(body,{lift:n>340?1:0,turn:.42,jet:n<120,toggle:n===120});
+ for(let n=0;n<480;n++)step(body,{lift:n>340?1:0,turn:.42,toggle:n===120});
  assert.ok(Number.isFinite(body.y)&&body.mode==="glide"&&body.rightBrake>.4&&body.sway!==0);
 }
 const water=airStart(4);
 assert.equal(ground(water.x,water.z),0);
 Object.assign(water,{y:1.05,vy:-26});
 step(water,{turn:0,lift:0});assert.ok(water.water&&water.grounded);
-step(water,{turn:0,lift:1,jet:true});assert.ok(!water.grounded&&!water.water);
-// Steep approaches from the High Himalaya flight. The jet must clear the
-// slope on its first ignition, even when the pilot landed facing the wall.
+step(water,{turn:0,lift:1,collapse:true});assert.ok(water.grounded&&water.water);
+// The retired control must have no effect on either trajectory or state.
+const a=airStart(4),b=airStart(4);
+for(const name of ["energy","throttle","lockout","jetClimb","burst"])assert.ok(!(name in a));
+for(let i=0;i<300;i++){
+ const controls={lift:0,turn:.23,collapse:true};
+ step(a,controls);step(b,{...controls,jet:true});
+}
+assert.deepEqual(a,b);assert.ok(a.pitch<-1.48&&a.airspeed>80);
+const openingSpeed=a.airspeed;
+for(let i=0;i<300;i++)step(a,{turn:0,lift:0,toggle:i===0});
+assert.equal(a.mode,"glide");assert.ok(a.airspeed<openingSpeed*.6);
+const beforeCut=a.airspeed;
+step(a,{turn:0,lift:0,toggle:true});
+assert.equal(a.mode,"wingsuit");assert.ok(Math.abs(a.airspeed-beforeCut)<1);
 for(const [x,z] of [[-933,-356510],[-994,-356497],[-1056,-356477]]){
  for(let n=0;n<8;n++){
   const body={...spawn(),x,z,y:ground(x,z)+1.04,yaw:n*Math.PI/4,elapsed:20};
   for(let i=0;i<240;i++){
-   step(body,{lift:1,turn:0,jet:true});
-   assert.ok(!body.grounded);
+   step(body,{lift:1,turn:0});
+   assert.ok(body.y>=ground(body.x,body.z));
   }
-  assert.ok(body.glide>20);
  }
 }
 console.log("Summit sprint",launchTime,"s, brake lines, all regional starts, scenery, cable and water contacts passed");
@@ -111,3 +122,16 @@ for(const [x,z] of [[0,-16],[133,-219],[-933,-356510]]){
 }
 assert.ok(transitions>0);
 console.log(shared,"matching terrain edges including",transitions,"mixed-resolution edges");
+// The local +Y axis runs from feet to head. Rolling must not change that heading.
+const {createCanopyRider}=await import("../src/parasail/wing.js");
+const {Vector3}=await import("three");
+for(const pitch of [-1.53,-.2,.7]){
+ const rig=createCanopyRider(),body=airStart(4);
+ Object.assign(body,{pitch,bank:.94,course:.6,mode:pitch<-1?"fall":"wingsuit"});
+ rig.update(body);rig.root.updateMatrixWorld();
+ const spine=new Vector3(0,1,0).transformDirection(rig.root.children[0].matrixWorld);
+ const direction=new Vector3(Math.sin(body.course)*Math.cos(pitch),Math.sin(pitch),-Math.cos(body.course)*Math.cos(pitch));
+ assert.ok(spine.dot(direction)>.9999);
+ assert.ok(rig.root.getObjectByName("Wingsuit").visible);
+ rig.dispose();
+}

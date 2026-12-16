@@ -57,16 +57,19 @@ try {
   await page.waitForFunction(()=>!GameHost.getState().flight.grounded,null,{timeout:90000});
   await page.keyboard.up("w");await flyFor(2);
   assert.equal((await state()).flight.mode,"wingsuit");
-  await page.keyboard.down("Space");await flyFor(1);
+  await page.keyboard.down("Space");await flyFor(7);
   const dive=await state();
   assert.equal(dive.flight.mode,"fall");assert.ok(dive.flight.vy<0);
-  await page.keyboard.up("Space");await page.keyboard.down("j");await page.keyboard.down("w");
-  await flyFor(1.7);
-  const thrust=await state();
-  assert.ok(thrust.flight.energy<1&&thrust.flight.airspeed>dive.flight.airspeed);
-  assert.equal(thrust.flight.mode,"jet");assert.ok(thrust.flight.vy>0);
-  await page.screenshot({path:"artifacts/jet.jpg"});
-  await page.keyboard.up("j");await page.keyboard.up("w");await page.keyboard.press("c");await flyFor(1.8);
+  assert.ok(dive.flight.pitch<-1.45&&!("energy" in dive.flight));
+  await page.keyboard.up("Space");await page.keyboard.down("w");
+  await flyFor(1.6);
+  const low=await state();
+  await flyFor(2.2);
+  const recovery=await state();
+  assert.equal(recovery.flight.mode,"wingsuit");
+  assert.ok(recovery.flight.y>low.flight.y&&recovery.flight.airspeed<dive.flight.airspeed);
+  await page.screenshot({path:"artifacts/recovery.jpg"});
+  await page.keyboard.up("w");await page.keyboard.press("c");await flyFor(1.8);
   assert.equal((await state()).flight.mode,"glide");
   await page.keyboard.down("Space");await flyFor(.8);
   assert.ok((await state()).flight.canopyCollapse>.7);
@@ -97,5 +100,5 @@ try {
   assert.ok((await state()).flight.z<startState.flight.z);
   await page.screenshot({path:"artifacts/parasail-smoke.png"});
   assert.deepEqual(errors,[]);
-  console.log("Summit, stop, launch, dive, jet, canopy, camera, restart and mobile controls passed",thrust.flight.airspeed);
+  console.log("Summit, stop, launch, dive, recovery, canopy, camera, restart and mobile controls passed",recovery.flight.airspeed);
 }finally{if(browser)await browser.close();server.kill("SIGTERM")}
