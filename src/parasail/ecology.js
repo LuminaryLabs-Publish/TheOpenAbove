@@ -72,13 +72,37 @@ export function ecology(scene){
   }
   scene.add(node);return node;
  }
+ // Prepare the entering edge a few descriptors at a time. Never use a
+ // prediction as authority for visible geometry or collision.
+ const pending=[];
+ function predict(s,i,j,u,v){
+  pending.length=0;
+  const vx=s.vx||0,vz=s.vz||0;
+  if(Math.hypot(vx,vz)<12)return;
+  const crossing=(position,cell,speed)=>speed?((cell+Number(speed>0))*128-position)/speed:Infinity;
+  const xFirst=crossing(s.x,i,vx)<crossing(s.z,j,vz);
+  const dx=xFirst?Math.sign(vx):0,dz=xFirst?0:Math.sign(vz);
+  for(let offset=-6;offset<=6;offset++){
+   const reach=Math.floor(Math.sqrt((805/128)**2-offset**2))+1;
+   const a=i+(dx?(dx*reach+dx*Math.max(0,u*dx)):offset);
+   const b=j+(dz?(dz*reach+dz*Math.max(0,v*dz)):offset);
+   pending.push([a*8,b*8]);
+  }
+ }
  let previous="";
  return s=>{
   town(s);
   landmarks.visible=Math.hypot(s.x-station.x,s.z-station.z)<5800;
   clock.value=s.elapsed;leaves.wind.value.set(s.wind.x,s.wind.z);
   const i=Math.floor(s.x/128),j=Math.floor(s.z/128),u=Math.round((s.vx||0)/256),v=Math.round((s.vz||0)/256),height=s.glide>545?2:s.glide>265?1:0,key=[i,j,u,v,height].join(":");
-  if(key===previous)return;previous=key;
+  if(key===previous){
+   for(let n=0;n<2&&pending.length;n++){
+    const [a,b]=pending.pop();
+    for(let x=a;x<a+8;x++)for(let z=b;z<b+8;z++)objectAt(x,z);
+   }
+   return;
+  }
+  previous=key;predict(s,i,j,u,v);
   const alive=new Set(),rings=new Map();
   for(let a=i-16;a<=i+16;a++)for(let b=j-16;b<=j+16;b++){
    const d=128*Math.min(Math.hypot(a-i,b-j),Math.hypot(a-i-u,b-j-v));

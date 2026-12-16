@@ -191,13 +191,23 @@ export function landscape(scene,airLight){
     register(columns,x+d,z,cell,n);register(rows,z+d,x,cell,n);
    }
   }
+  // Transition vertices come from neighboring tiles at finer spacing.
+  // Iterate the sorted subsection of the shared line intersecting this edge.
   function extras(points,start,cell,n){
    const result=[];
-   for(const t of points){
+   if(!points.sorted)points.sorted=Array.from(points).sort((a,b)=>a-b);
+   const values=points.sorted;
+   let lo=0,hi=values.length;
+   while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(values[mid]<=start)lo=mid+1;else hi=mid;
+   }
+   for(let i=lo;i<values.length&&values[i]<start+cell*n;i++){
+    const t=values[i];
     const q=(t-start)/cell;
     if(q>0&&q<n&&!Number.isInteger(q))(result[Math.floor(q)]??=[]).push(t);
    }
-   for(const list of result)if(list)list.sort((a,b)=>a-b);
+
    return result;
   }
   const scale=8192;
@@ -253,6 +263,9 @@ export function particles(scene){
    p.x+=p.wind.x*dt;p.z+=p.wind.z*dt;p.y+=(p.wind.y+(p.r<.05?-2:.72))*dt;
    pos.setXYZ(j,p.x,p.y,p.z);sizes.setXY(j,p.r+(p.r<.05?0:age*1.8),p.a*p.life/p.t);points[j++]=p;
   }
-  points.length=j;g.setDrawRange(0,j);pos.needsUpdate=sizes.needsUpdate=true;
+  points.length=j;g.setDrawRange(0,j);mesh.visible=j>0;
+  if(j)for(const attribute of [pos,sizes]){
+   attribute.clearUpdateRanges();attribute.addUpdateRange(0,j*attribute.itemSize);attribute.needsUpdate=true;
+  }
  };
 }

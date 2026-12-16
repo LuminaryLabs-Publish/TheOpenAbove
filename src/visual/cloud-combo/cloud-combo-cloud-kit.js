@@ -22,6 +22,8 @@ export function createCloudComboVisualKit(scene,zones=[],sample,atmosphere=windA
         vec4 center=modelViewMatrix*instanceMatrix[3];
         fade=smoothstep(30.,240.,-center.z)*(1.-smoothstep(3200.,6700.,-center.z))*low*density;
 
+        // Fully faded lobes can still cover the viewport at the near plane.
+        if(fade==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
         center.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
         gl_Position=projectionMatrix*center;
       }`,

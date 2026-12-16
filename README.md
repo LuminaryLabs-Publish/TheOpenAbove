@@ -22,7 +22,7 @@ Settings → Region → Town run starts on a tree-lined approach. Fly through th
 
 Touch controls change with the pilot. Open Help for the controls or Settings for sound, graphics, motion, pilot, canopy, trim and weather. Both are available on the summit and from the pause menu (Escape or Pause). Choose Air start for immediate wingsuit flight or Paraglider for the slower thermal route above any of the twenty regions. R returns to the summit during flight. On impact R retries immediately and Escape returns home.
 
-On touch, drag Look to orbit and tap View to switch camera. In Settings, Classic restores drag-to-look. Sensitivity and invert pitch apply to aim. Enable pointer lock and click during flight for unlimited mouse travel. Escape releases capture. High and Balanced use terrain and cloud occlusion for sunlight, with a smaller light buffer on Balanced. Performance keeps regional materials and the long horizon while omitting the shadow map and shafts.
+On touch, drag Look to orbit and tap View to switch camera. In Settings, Classic restores drag-to-look. Sensitivity and invert pitch apply to aim. Play, flight starts and Resume request mouse lock on desktop. Escape releases the mouse and pauses. If the browser declines lock, click the flight view to retry. Settings can disable lock. High and Balanced use terrain and cloud occlusion for sunlight, with a smaller light buffer on Balanced. Performance keeps regional materials and the long horizon while omitting the shadow map and shafts.
 
 Adaptive resolution adjusts only the WebGL drawing buffer during sustained slow frames. Turn it off in Settings for a fixed resolution cap. The interface remains at display resolution.
 

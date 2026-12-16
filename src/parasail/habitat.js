@@ -44,7 +44,11 @@ export function objectAt(i,j){
  const key=i+":"+j;
  if(cache.has(key))return cache.get(key);
  const o=place(i,j);
- if(cache.size>18000)cache.clear();
+ // Retire old cells in small batches instead of flushing the active forest.
+ if(cache.size>=18000){
+  const keys=cache.keys();
+  for(let k=0;k<128;k++)cache.delete(keys.next().value);
+ }
  cache.set(key,o);return o;
 }
 function place(i,j){

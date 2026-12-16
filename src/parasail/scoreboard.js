@@ -1,6 +1,7 @@
 import {records} from "../domains/parasailing/freestyle/run.js";
 const $=id=>document.getElementById(id);
-const number=n=>Math.round(n).toLocaleString("en-US");
+const formatter=new Intl.NumberFormat("en-US");
+const number=n=>formatter.format(Math.round(n));
 const speed=v=>number(v*3.6)+" km/h";
 const close=v=>v===null?"—":v.toFixed(1)+" m";
 export function scoreboard(){

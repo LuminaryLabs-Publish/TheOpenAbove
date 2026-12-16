@@ -1,3 +1,4 @@
+import {stridePose} from "./stride.js";
 import {flightGear} from "./gear.js";
 import {suitFabric} from "./suit-fabric.js";
 import {suitActive} from "./wingsuit.js";
@@ -46,6 +47,21 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
   const arms=["L","R"].map(s=>part("Arm"+s));
   const legs=["L","R"].map(s=>part("Leg"+s).add(part("Shin"+s)));
   rider.add(part("Pilot"),...arms,...legs);
+  const stanceMatrix=new THREE.Matrix4();
+  function plantBoots(){
+    // Fit the lower sole to the collision plane after hip sway and torso lean.
+    rider.updateMatrix();
+    let lowest=Infinity;
+    for(const leg of legs){
+      const shin=leg.children[0],p=shin.geometry.attributes.position;
+      leg.updateMatrix();shin.updateMatrix();
+      const m=stanceMatrix.multiplyMatrices(rider.matrix,leg.matrix).multiply(shin.matrix).elements;
+      for(let i=0;i<p.count;i++){
+        lowest=Math.min(lowest,m[1]*p.getX(i)+m[5]*p.getY(i)+m[9]*p.getZ(i)+m[13]);
+      }
+    }
+    rider.position.y+=-1.04-lowest;
+  }
   const fabricPose=suitFabric(rider,arms,legs,palette);
   flightGear(rider,arms,legs);
   rider.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
@@ -154,7 +170,9 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     pose(rider,flying?flightAngle:opening?flightAngle*(1-reach):-state.pitch*.53,
       flying?-state.bank-.14*(state.lean||0):-state.sway*.44+.08*(state.rightBrake-state.leftBrake),flying?0:-state.sway);
     if(acro)rider.rotation.x=-Math.PI/2;
-    rider.position.y=-.11*state.canopyCollapse-.06*(state.impact||0);
+    rider.position.x*=1-blend;
+    const offset=-.11*state.canopyCollapse-.06*(state.impact||0);
+    rider.position.y+=(offset-rider.position.y)*(state.launch<.3?blend:1);
     rider.updateMatrix();
     wing.material.emissiveIntensity=.21+.16*state.pressure;
     for(const [i,leg] of legs.entries()){
@@ -198,17 +216,17 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
         lines.setXYZ(n++,tip.x,tip.y,tip.z);
       }
     }
-    const stride=Math.sin(state.phase||0),run=Math.min(1,Math.abs(state.speed||0)/7);
-    if(state.grounded)arms.forEach((arm,i)=>{
-      const sign=i?1:-1;
-      const swing=sign*stride*run;
-      legs[i].rotation.set(swing*.76+.12*run,0,.07*sign);
-      legs[i].children[0].rotation.x=-Math.max(0,sign*Math.cos(state.phase))*.94*run;
-      arms[i].rotation.set(-swing*.75+.18*run,0,-sign*(3.01-.13*run),"XYZ");
-    });
     if(state.grounded){
-      rider.rotation.set(-.22*run+.013*Math.sin(state.elapsed*2),.13*stride*run,.026*run*stride);
-      rider.position.y=.058*run*Math.cos(state.phase*2);
+      const gait=stridePose(state.phase||0,state.speed||0,state.elapsed);
+      gait.legs.forEach(({hip,knee,swing},i)=>{
+        const sign=i?1:-1;
+        legs[i].rotation.set(hip,0,.07*sign);
+        legs[i].children[0].rotation.x=knee;
+        arms[i].rotation.set(-1.32*swing+.1,0,-sign*(3.01-.14*Math.abs(swing)),"XYZ");
+      });
+      rider.rotation.set(gait.lean,gait.yaw,gait.roll);
+      rider.position.set(gait.shift,0,0);
+      if(!state.water){plantBoots();rider.position.y+=gait.clearance}
     }
     fabricPose(state,flying);
     lines.needsUpdate=true;

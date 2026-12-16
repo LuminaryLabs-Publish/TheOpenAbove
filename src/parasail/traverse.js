@@ -1,3 +1,4 @@
+import {advanceStride} from "./stride.js";
 import {attitude,orientation} from "../domains/parasailing/freestyle/attitude.js";
 import {ride} from "./current.js";
 import {contact} from "./habitat.js";
@@ -30,7 +31,7 @@ export function step(s,c,d=1/120){
   s.yaw+=c.turn*d*2.2;
   s.water=ground(s.x,s.z)===0;
   s.speed=approach(s.speed,c.lift*(s.water?1.55:c.lift<0?2:c.brake?13:10),c.lift?12:26);
-  s.phase+=s.speed*d*1.84;
+  s.phase=advanceStride(s.phase,s.speed,d);
   s.vx=sin(s.yaw)*s.speed;s.vz=-cos(s.yaw)*s.speed;
   const x=s.x+s.vx*d,z=s.z+s.vz*d,h=ground(x,z)+1.04;
   const steep=h<s.y-1.1*hypot(x-s.x,z-s.z);

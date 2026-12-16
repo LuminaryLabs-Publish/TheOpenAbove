@@ -25,6 +25,7 @@ export function streamers(scene){
  return (s,camera,reduced)=>{
   const t=s.elapsed,reset=last<0||t<last||Math.abs(s.z-lastZ)>600;
   last=t;lastZ=s.z;
+  let visible=0;
   for(let i=0;i<count;i++){
    const tr=tracks[i],path=tr.path;
    // Anchor in world space between staggered respawns, even at high speed.
@@ -60,18 +61,28 @@ export function streamers(scene){
     specks.setXYZ(i,mote.x,mote.y,mote.z);
    }
    else specks.setXYZ(i,0,-1e5,0);
+   // Zero additive colour contributes nothing. Keep the wind simulation alive.
+   if(alpha===0)continue;
+   const slot=visible++;
    for(let j=0;j<stride;j++){
     const u=j/Math.max(1,n-1),p=path[Math.max(0,Math.min(n-1,j))];
     const fade=j<n?Math.sin(Math.PI*u):0;
     const glow=alpha*fade*(.26+.74*Math.exp(-36*(u-phase)**2));
     along.subVectors(path[Math.min(steps,j+1)],path[Math.max(0,j-1)]);
     side.crossVectors(along,eye.subVectors(camera.position,p)).normalize().multiplyScalar(.34*fade);
-    const k=(i*stride+j)*2;
+    const k=(slot*stride+j)*2;
     positions.setXYZ(k,p.x-side.x,p.y-side.y,p.z-side.z);
     positions.setXYZ(k+1,p.x+side.x,p.y+side.y,p.z+side.z);
     for(let h=k;h<=k+1;h++)colors.setXYZ(h,glow*.62,glow*.91,glow);
    }
   }
-  positions.needsUpdate=colors.needsUpdate=specks.needsUpdate=true;frame++;
+  geometry.setDrawRange(0,visible*steps*6);
+  for(const attribute of [positions,colors]){
+   attribute.clearUpdateRanges();
+   if(visible){
+    attribute.addUpdateRange(0,visible*stride*6);attribute.needsUpdate=true;
+   }
+  }
+  specks.needsUpdate=true;frame++;
  };
 }

@@ -128,9 +128,6 @@ export function startParasail(){
   light.shadow.camera.updateProjectionMatrix();
   light.shadow.normalBias=.14;light.shadow.bias=-.00016;
   const airLight=atmosphere(scene);
-  const timing={};
-  let mark=performance.now();
-  function sample(name){const now=performance.now();timing[name]=+(now-mark).toFixed(3);mark=now}
   const climate=weather(scene),terrain=landscape(scene,airLight),puffs=particles(scene);
   const layers=Array.from({length:154},(_,i)=>({wrap:true,profile:i%3,x:(hash(i,8)-.5)*22000,
     z:(hash(i,35)-.5)*22000,y:920+hash(i,19)*2200+(i%5===0?2950:0)}));
@@ -152,6 +149,16 @@ export function startParasail(){
   const look=new THREE.Vector3(),arm=chaseArm(ground,contact),loopArm=chaseArm(ground,contact),intent=flightIntent();
   let looking=false,drag=null,lastPointer=null,steered=false;
   const manual=()=>!paused&&(stage==="guide"||stage==="free");
+  let pointerType="mouse",pendingLock=false;
+  const inFlight=()=>!paused&&!disposed&&stage!=="home"&&stage!=="impact";
+  function lockMouse(explicit=false){
+    if(!explicit&&touchScreen.matches)return;
+    if(!inFlight()||pointerType!=="mouse"||!$("capture").checked||document.pointerLockElement||
+       pendingLock||!canvas.requestPointerLock||!navigator.userActivation?.isActive)return;
+    pendingLock=true;
+    try{canvas.requestPointerLock()?.catch(()=>{pendingLock=false})}
+    catch{pendingLock=false}
+  }
   function clearAim(){
     looking=steered=false;drag=lastPointer=null;
     intent.reset();orbit=vertical=0;
@@ -257,7 +264,7 @@ export function startParasail(){
     label("cut",flight.grounded?"View":flight.inflation?"Cut":"Chute");
   }
   const canvas=$("game"),listeners=new AbortController();
-  const on=(el,name,fn)=>el.addEventListener(name,fn,{signal:listeners.signal});
+  const on=(el,name,fn,capture=false)=>el.addEventListener(name,fn,{capture,signal:listeners.signal});
   // Sustained missed frames reduce fill cost only. Keep simulation, UI, lens
   // and world range intact. Require headroom before increasing resolution.
   let cost=0,samples=0,scale=1;
@@ -298,7 +305,7 @@ export function startParasail(){
     audio.active(!paused&&stage!=="home"&&stage!=="impact",prefs);
     if(paused){$(panel).scrollTop=0;$(panel).querySelector("button").focus({preventScroll:true})}
     else if(stage==="home")(previousFocus||$("play")).focus({preventScroll:true});
-    else canvas.focus();
+    else {canvas.focus();lockMouse()}
   }
   function back(){
     if(!panel){if(stage!=="home")show("menu");return}
@@ -369,6 +376,7 @@ export function startParasail(){
     if(e.code==="KeyV"&&stage!=="launch")helmet=!helmet;
     if(!paused)audio.active(true,prefs);
   });
+  on(window,"pointerdown",e=>{pointerType=e.pointerType},true);
   on(window,"pointerdown",()=>{if(!paused&&stage!=="home"&&stage!=="impact")audio.active(true,prefs)});
   const classic=()=>$("steering").value==="classic"||flight.grounded;
   function finishDrag(e){
@@ -381,13 +389,11 @@ export function startParasail(){
     drag=e.pointerId;looking=e.button===2||classic();
     lastPointer=[e.clientX,e.clientY];
     if(!document.pointerLockElement)canvas.setPointerCapture(e.pointerId);
-    if(!looking&&e.pointerType==="mouse"&&$("capture").checked&&!document.pointerLockElement){
-      canvas.requestPointerLock?.()?.catch(()=>{lastPointer=null});
-    }
+    if(e.button===0)lockMouse(true);
   });
   on(canvas,"pointermove",e=>{
     if(!manual()||drag!==null&&drag!==e.pointerId)return;
-    const locked=document.pointerLockElement===canvas;
+    const locked=document.pointerLockElement===canvas&&e.pointerType==="mouse";
     if(e.pointerType!=="mouse"&&drag===null)return;
     const prior=lastPointer;lastPointer=[e.clientX,e.clientY];
     if(!prior&&!locked)return;
@@ -403,9 +409,16 @@ export function startParasail(){
   });
   on(canvas,"pointerleave",()=>{if(drag===null)lastPointer=null});
   for(const event of ["pointerup","pointercancel","lostpointercapture"])on(canvas,event,finishDrag);
+  on(document,"pointerlockerror",()=>{pendingLock=false});
   on(document,"pointerlockchange",()=>{
-    lastPointer=null;
-    if(!document.pointerLockElement){finishDrag();input.clear()}
+    pendingLock=false;lastPointer=null;
+    if(document.pointerLockElement===canvas){
+      if(!inFlight()||!$("capture").checked)document.exitPointerLock();
+      return;
+    }
+    finishDrag();input.clear();
+    // Some browsers consume Escape before sending a key event to the page.
+    if(inFlight())show("menu");
   });
   on($("eye"),"pointerdown",e=>{
     if(!manual()||drag!==null)return;
