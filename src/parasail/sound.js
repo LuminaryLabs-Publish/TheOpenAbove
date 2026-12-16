@@ -1,12 +1,14 @@
+import {cheering} from "./cheering.js";
 // One graph per game, all loops silent until a deliberate gesture.
 export function flightSound(){
-  let ctx,master,filter,pan,variometer,available=true,closed=false;
+  let crowd,ctx,master,filter,pan,variometer,available=true,closed=false;
   const channels={};
   function init(){
     if(ctx||closed||!available)return;
     try{
       ctx=new AudioContext();
       master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
+      crowd=cheering(ctx,master);
       const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
       const data=noise.getChannelData(0);
       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
@@ -41,6 +43,7 @@ export function flightSound(){
   }
   function update(f,p){
     if(!ctx||ctx.state!=="running"||!available||p.mute)return;
+    crowd(f,p);
     const w=f.wind??{x:0,y:0,z:0};
     const speed=Math.min(1,Math.hypot(f.vx-w.x,f.vy-w.y,f.vz-w.z)/100);
     // Sound comes from the upwind side of the pilot.

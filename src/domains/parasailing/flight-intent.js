@@ -11,7 +11,7 @@ export function flightIntent(){
   function lead(body){return yaw===null?0:angle(yaw-body.yaw)}
   function read(body,keys,dt){
     // A released key yields to the current heading, never a stale target.
-    if(keys.toggle||body.grounded)reset();
+    if(keys.toggle||body.grounded||keys.freestyle||body.loop)reset();
     if(keys.turn){yaw=null;turn=0}
     if(keys.lift||keys.collapse||keys.brake){trim=pitch=0}
     const canopy=body.inflation>0;

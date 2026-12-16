@@ -1,4 +1,8 @@
 import * as T from "three";
+import {treeGeometry} from "./grove.js";
+import {townView} from "./town-view.js";
+import {nearest,township} from "./districts.js";
+import {ground} from "./wilderness.js";
 import {shape} from "./station-kit.js";
 import kit from "./settlement.json" with {type:"json"};
 import {objectAt,station,towers,spans} from "./habitat.js";
@@ -22,15 +26,30 @@ export function ecology(scene){
  const clock={value:0},leaves=foliage(clock),models=new Map(),chunks=new Map();
  const stone=new T.MeshLambertMaterial(),buildings=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});
  const matrix=new T.Matrix4(),color=new T.Color();
- function build(i,j){
-  const groups=new Map(),node=new T.Group();
-  for(let x=i*8;x<i*8+8;x++)for(let z=j*8;z<j*8+8;z++){
-   const o=objectAt(x,z);if(!o)continue;
-   if(!groups.has(o.name))groups.set(o.name,[]);
-   groups.get(o.name).push(o);
+ const town=townView(scene);
+ function build(i,j,lod,groups=new Map()){
+
+  const add=o=>{
+   if(!o||lod===3&&o.kind!=="tree")return;
+   const key=o.fallen?"log":o.kind==="tree"?"tree"+o.family+":"+lod+":"+(lod?0:o.seed%3):o.name;
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(o);
+  };
+  const stride=lod===3?4:1;
+  for(let x=i*8;x<i*8+8;x+=stride)for(let z=j*8;z<j*8+8;z+=stride)add(objectAt(x,z));
+  const p=nearest(j*128);
+  if(Math.abs(j*128-p.z)<560)for(const o of township(p.z,ground).trees){
+   if(Math.floor(o.x/128)===i&&Math.floor(o.z/128)===j)add(o);
   }
+  if(lod===3)return;
+  return pack(groups,lod);
+ }
+ function pack(groups,lod){
+  const node=new T.Group();
   for(const [name,list] of groups){
-   const tree=list[0].kind==="tree",home=list[0].kind==="house";
+   const o=list[0],tree=o.kind==="tree"&&!o.fallen,home=list[0].kind==="house";
+   if(tree&&!models.has(name))models.set(name,treeGeometry(o.family,lod,lod?0:o.seed%3));
+   if(o.fallen&&!models.has(name))models.set(name,new T.CylinderGeometry(.65,.65,2,7).rotateZ(1.5708).translate(0,.65,0));
    if(!models.has(name)){
     const g=home?shape(name,kit).clone():natureGeometry(name,0,tree);
     g.computeBoundingBox();const box=g.boundingBox,size=box.getSize(new T.Vector3());
@@ -40,26 +59,48 @@ export function ecology(scene){
    }
    const batch=new T.InstancedMesh(models.get(name),home?buildings:tree?leaves.material:stone,list.length);
    list.forEach(({x,y,z,w,h,color:tint},k)=>{
-    const buried=home?0:tree?.11:.32;
-    matrix.makeScale(w,h*(1+buried),w).setPosition(x,y-h*buried,z);
+    const buried=home||tree||o.fallen?0:.32;
+    if(tree)matrix.makeRotationY(x+z).scale(new T.Vector3(w,h,w));
+    else matrix.makeScale(w,o.fallen?1:h*(1+buried),o.fallen?1:w);
+    matrix.setPosition(x,y-h*buried,z);
     batch.setMatrixAt(k,matrix);
-    color.setHex(tint);
+    color.setHex(tree?0xffffff:o.fallen?o.bark:tint);
     if(tree)color.offsetHSL(.022*Math.cos(x/44+z/57),.09*Math.sin(z),.048*Math.sin(x*.07+z*.032)+.024);
     batch.setColorAt(k,color.multiplyScalar(.91+.09*Math.sin(x+z)));
    });
-   batch.castShadow=batch.receiveShadow=true;node.add(batch);
+   batch.castShadow=lod<2;batch.receiveShadow=lod<3;node.add(batch);
   }
   scene.add(node);return node;
  }
  let previous="";
  return s=>{
+  town(s);
   landmarks.visible=Math.hypot(s.x-station.x,s.z-station.z)<5800;
   clock.value=s.elapsed;leaves.wind.value.set(s.wind.x,s.wind.z);
-  const i=Math.floor(s.x/128),j=Math.floor(s.z/128),key=i+":"+j;
+  const i=Math.floor(s.x/128),j=Math.floor(s.z/128),u=Math.round((s.vx||0)/256),v=Math.round((s.vz||0)/256),height=s.glide>545?2:s.glide>265?1:0,key=[i,j,u,v,height].join(":");
   if(key===previous)return;previous=key;
-  const alive=new Set();
-  for(let a=i-5;a<=i+5;a++)for(let b=j-5;b<=j+5;b++){
-   const id=a+":"+b;alive.add(id);if(!chunks.has(id))chunks.set(id,build(a,b));
+  const alive=new Set(),rings=new Map();
+  for(let a=i-16;a<=i+16;a++)for(let b=j-16;b<=j+16;b++){
+   const d=128*Math.min(Math.hypot(a-i,b-j),Math.hypot(a-i-u,b-j-v));
+   if(d>2050)continue;
+   const lod=Math.max(height,d<190?0:d<370?1:d<805?2:3);
+   if(lod===3){
+    if(height===2&&d>1300)continue;
+    const key=Math.floor(a/4)+":"+Math.floor(b/4);
+    if(!rings.has(key))rings.set(key,[]);
+    rings.get(key).push([a,b]);
+    continue;
+   }
+   const id=a+":"+b+":"+lod;alive.add(id);if(!chunks.has(id))chunks.set(id,build(a,b,lod));
+  }
+  // Reuse complete stands between cell crossings. Only rebuild the changing edges.
+  for(const cells of rings.values()){
+   const far="far"+cells.join(";");
+   alive.add(far);
+   if(chunks.has(far))continue;
+   const distant=new Map();
+   for(const [a,b] of cells)build(a,b,3,distant);
+   chunks.set(far,pack(distant,3));
   }
   for(const [id,node] of chunks)if(!alive.has(id)){
    node.removeFromParent();node.children.forEach(m=>m.dispose());chunks.delete(id);

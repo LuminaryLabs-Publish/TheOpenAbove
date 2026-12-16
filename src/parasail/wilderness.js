@@ -1,3 +1,4 @@
+import {terrace} from "./districts.js";
 import {deflect} from "./current.js";
 import {prepareHeightfield} from "nexusengine/domains/physics/surfaces";
 import {windAt,riverX} from "./parasail-flight-sim.js";
@@ -78,7 +79,8 @@ function headwall(x,z,base){
  }
  return base+(top-base)*smooth((down-180)/155);
 }
-export function height(x,z){
+export function height(x,z){return Math.fround(terrace(x,z,rawHeight(x,z),rawHeight))}
+function rawHeight(x,z){
  const [a,b,f]=district(x,z);
  const channel=x+540*sin(z/1840)+170*sin(z/611);
  const ridges=.5+.26*cos(channel/850+sin(z/1350))+.24*sin(z/1270+x/1550);

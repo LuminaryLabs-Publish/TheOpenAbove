@@ -46,14 +46,16 @@ export function landscape(scene,airLight){
     #include <color_fragment>
     vec2 uvRock=worldP.xz+worldP.y*vec2(.58,.73);
     float strata=texture2D(grain,uvRock*.00042).r+texture2D(grain,uvRock*.0032).r;
-    float detail=texture2D(grain,uvRock*.08).r+texture2D(grain,uvRock*.42).r;
+    float rangeM=length(cameraPosition-worldP);
+    float detail=rangeM<1700.?texture2D(grain,uvRock*.08).r+texture2D(grain,uvRock*.42).r:1.58;
     float bed=worldP.y*bedInfo.x+worldP.x*.013+worldP.z*.009+strata*4.2;
     float layers=sin(bed)+.45*sin(3.1*bed)+.23*sin(7.6*bed);
     float cliff=1.-smoothstep(.24,.67,abs(normalize(inverseTransformDirection(vNormal,viewMatrix)).y));
     // Break up the distant forest floor with clustered, world-anchored crowns.
     float grove=texture2D(grain,worldP.xz*.000063).r;
+    float masses=smoothstep(1900.,2300.,rangeM)*(1.-smoothstep(7300.,8200.,rangeM));
     float crowns=texture2D(grain,worldP.xz*.00065).r;
-    float wood=bedInfo.w*smoothstep(.65,.93,grove*.65+crowns*.35)*smoothstep(75.,420.,length(cameraPosition-worldP));
+    float wood=(1.+.23*masses)*bedInfo.w*smoothstep(.65,.93,grove*.65+crowns*.35)*smoothstep(75.,420.,length(cameraPosition-worldP));
     diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.58,.46)+.23*(crowns-.72),wood);
     float cracks=smoothstep(.73,.96,abs(sin(bed*.37+strata*.62)));
     float closeRock=1.-smoothstep(140.,1700.,length(cameraPosition-worldP));
@@ -68,7 +70,7 @@ export function landscape(scene,airLight){
      roughnessFactor=clamp(.92-.42*bedInfo.y-.25*bedInfo.z,.31,1.);
    `).replace("#include <normal_fragment_maps>",`
      #include <normal_fragment_maps>
-     vec3 bump=texture2D(grain,uvRock*.06).rgb-.5;
+     vec3 bump=closeRock>0.?texture2D(grain,uvRock*.06).rgb-.5:vec3(0.);
      normal=normalize(normal+closeRock*(bump.x-.29)*vec3(.48,.3,-.53)*(.25+cliff));
    `);
    airLight?.apply(shader,"worldP");
@@ -179,10 +181,11 @@ export function landscape(scene,airLight){
   function visit(x,z,size){
    const d=Math.max(Math.abs(x+size*.5-s.x),Math.abs(z+size*.5-s.z));
    if(d>28500+size)return;
-   if(size>128&&d<size*1.36){
+   const ahead=s.airspeed<125?d:Math.max(Math.abs(x+size*.5-s.x-(s.vx||0)*.7),Math.abs(z+size*.5-s.z-(s.vz||0)*.7));
+   if(size>128&&Math.min(d,ahead)<size*1.36){
     const h=size/2;visit(x,z,h);visit(x+h,z,h);visit(x,z+h,h);visit(x+h,z+h,h);return;
    }
-   const n=size<=4096?16:8,cell=size/n;
+   const n=size<=1024?16:8,cell=size/n;
    leaves.push({x,z,size,n,cell});
    for(const d of [0,size]){
     register(columns,x+d,z,cell,n);register(rows,z+d,x,cell,n);

@@ -1,7 +1,8 @@
+import {tree,treeRadius,families} from "./forest.js";
+import {nearest,township} from "./districts.js";
 // Deterministic 16 m cells. A single descriptor supplies visible scale and contact bounds.
 import {ground,district,regions,height,clamp} from "./wilderness.js";
 const cache=new Map();
-const names=["spruce","dwarfFir","silverFir","juniper","cedar","stonePine","hemlock","juniper","alder","dwarfFir","cypress","mountainPine","juniper","birch","willow","dwarfFir","cedar","juniper","larch","mountainPine"];
 const rocks=["granite","shard","erratic","pillar","cobble","basalt","crag","scree","schist","block","slate","horn","stack","bench","fin","shard","cobble","spur","wedge","needle"];
 const hash=(a,b)=>{const v=Math.sin(a*13.319+b*81.783)*34317.31;return v-Math.floor(v)};
 export const station={kind:"station",x:-553,z:-1350,y:ground(-553,-1350),w:36,h:31};
@@ -49,6 +50,8 @@ export function objectAt(i,j){
 function place(i,j){
  const a=hash(i,j),b=hash(i+9,j-13),r=hash(i-17,j+5);
  const x=16*i+3+10*b,z=16*j+3+10*a;
+ const plaza=nearest(z);
+ if(Math.abs(x-plaza.x)<135&&Math.abs(z-plaza.z)<402)return null;
  const [lo,hi,t]=district(x,z),id=r<t?hi:lo;
  if(Math.abs(x-station.x)<42&&Math.abs(z-station.z)<30||towers.some(t=>Math.hypot(x-t.x,z-t.z)<9))return null;
  const y=ground(x,z);if(y<1)return null;
@@ -62,9 +65,11 @@ function place(i,j){
   const n=b<.2?"tower":b<.6?"chalet":"barn";
   return prop("house",n,n==="tower"?4:6,n==="tower"?22:9,0xffffff);
  }
- if(!summit&&slope<.86&&y<regions[id][3]-60&&a<regions[id][4]*.78){
-  const h=(7+12*r)*(id===8?1.55:1);
-  return prop("tree",names[id],h*(id===10?.12:.2),h,id===8?0x367134:id===13?0x668242:0x23523d);
+ // Preserve the launch ledge, ski lift and open shoreline corridors.
+ const grove=.68+.26*Math.sin(x/113+Math.cos(z/145))+.22*Math.cos(z/78+x/191);
+ if(!summit&&y>5&&slope<.86&&y<regions[id][3]-60&&a<regions[id][4]*grove&&
+    !(Math.abs(x)<50&&z> -3700&&z<0)&&!(x< -480&&x> -1560&&z> -1880&&z< -1250)){
+  return tree(id,x,y,z,r,b,slope);
  }
  if(summit||a>.92||slope>.62&&a>.68){
   const size=summit?.6+b*1.7:1.2+b*3.5;
@@ -72,18 +77,36 @@ function place(i,j){
  }
  return null;
 }
-// Check the swept segment, including during 200 m/s dives. Tilted crowns taper toward the tip.
+// Use the same world objects for collision, proximity scoring and visual placement.
+export function nearby(x,z,r,visit){
+ const p=nearest(z);
+ if(Math.abs(x-p.x)<r+130&&Math.abs(z-p.z)<r+375){
+  for(const o of township(z,ground).objects)if(Math.abs(x-o.x)<=r+o.w&&Math.abs(z-o.z)<=r+(o.depth??o.w))visit(o);
+ }
+ for(let i=Math.floor((x-r)/16);i<=Math.floor((x+r)/16);i++)
+ for(let j=Math.floor((z-r)/16);j<=Math.floor((z+r)/16);j++){
+  const o=objectAt(i,j);if(o)visit(o);
+ }
+}
+export function separation(o,x,y,z){
+ const h=y-o.y,dx=Math.abs(x-o.x),dz=Math.abs(z-o.z);
+ const vertical=Math.max(0,h-o.h,-h);
+ if(o.fallen)return Math.hypot(Math.max(0,dx-o.w),dz,vertical)-.65;
+ if(o.kind==="tree"){
+  const r=Math.hypot(dx,dz),base=o.h*families[o.family][4];
+  return Math.min(Math.hypot(Math.max(0,r-treeRadius(o,clamp(h,0,o.h))),vertical),
+    Math.hypot(Math.max(0,r-o.w),Math.max(0,base-h,h-o.h))+(h>base?o.w:0));
+ }
+ return Math.hypot(Math.max(0,dx-o.w),Math.max(0,dz-(o.depth??o.w)),vertical);
+}
 export function contact(x,y,z,u,v,w,pad=.44){
  const fixed=landmark(u,v,w,pad)||landmark((x+u)/2,(y+v)/2,(z+w)/2,pad);if(fixed)return fixed;
  const dx=u-x,dz=w-z,span=dx*dx+dz*dz;
- for(let i=Math.floor((Math.min(x,u)-9)/16);i<=Math.floor((Math.max(x,u)+9)/16);i++)
- for(let j=Math.floor((Math.min(z,w)-9)/16);j<=Math.floor((Math.max(z,w)+9)/16);j++){
-  const o=objectAt(i,j);if(!o)continue;
+ let hit=null;
+ nearby((x+u)/2,(z+w)/2,17+Math.sqrt(span)*.5+pad,o=>{
+  if(hit||Math.min(y,v)>o.y+o.h+pad||Math.max(y,v)<o.y-pad)return;
   const t=span?clamp(((o.x-x)*dx+(o.z-z)*dz)/span):1;
-  const h=y+(v-y)*t-o.y;if(h>o.h+pad||h<-o.w-1)continue;
-  const ax=Math.abs(x+dx*t-o.x),az=Math.abs(z+dz*t-o.z);
-  const radius=o.w*(o.kind==="tree"?1-.8*clamp(h/o.h):1)+pad;
-  if((o.kind==="house"?Math.max(ax,az):Math.hypot(ax,az))<radius)return o;
- }
- return null;
+  if(separation(o,x+dx*t,y+(v-y)*t,z+dz*t)<=pad)hit=o;
+ });
+ return hit;
 }
