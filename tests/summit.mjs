@@ -184,3 +184,36 @@ const gust=command({...handoff,wind:{...handoff.wind,x:handoff.wind.x-5}},1,{});
 const still=command({...handoff},1,{});
 assert.ok(gust.vx-still.vx>2.5 && gust.vx-still.vx<5);
 }
+
+{
+ const {flightFov}=await import("../src/parasail/flight-view.js");
+ for(const rate of [30,60,120]){
+  const lens=flightFov();
+  assert.equal(lens(0,0),70);
+  for(const [speed,target] of [[200,110],[75,90],[20,70]]){
+   let last=lens(speed,0);
+   for(let i=0;i<rate*3;i++){
+    const next=lens(speed,1/rate);
+    assert.ok(next>=70&&next<=110&&Math.abs(next-target)<=Math.abs(last-target)+1e-10);
+    if(i===0)assert.ok(Math.abs(next-last)<2);
+    last=next;
+   }
+   assert.ok(Math.abs(last-target)<1e-5);
+  }
+  assert.equal(lens(0,.1,true),70);
+ }
+ const rig=createCanopyRider(),body=airStart(3);
+ body.elapsed=1;
+ const snapshot={...body};
+ rig.update(body,0);
+ const still=rig.root.quaternion.clone();
+ rig.update(body,1);
+ const shake=rig.root.quaternion.clone();
+ assert.ok(still.angleTo(shake)>.005&&still.angleTo(shake)<.05);
+ rig.update(body,1);
+ assert.ok(shake.angleTo(rig.root.quaternion)<1e-6);
+ rig.update(body,0);
+ assert.ok(still.angleTo(rig.root.quaternion)<1e-6);
+ assert.deepEqual(body,snapshot);
+ rig.dispose();
+}

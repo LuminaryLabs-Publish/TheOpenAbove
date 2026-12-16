@@ -29,7 +29,8 @@ for(const mobile of [false,true]){
  const point=selector=>page.evaluate(sel=>{const b=document.querySelector(sel).getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2}},selector);
  const touch=async selectors=>session.send("Input.dispatchTouchEvent",{
    type:selectors.length?"touchStart":"touchEnd",touchPoints:await Promise.all(selectors.map(async(sel,id)=>({...await point(sel),id})))});
- assert.equal((await step()).stage,"home");
+ const home=await step();
+ assert.equal(home.stage,"home");assert.equal(home.render.fov,70);
  await click("#help");assert.ok(await page.locator("#guide").isVisible());
  await click("#guideBack");await click("#options");
  await shot(mobile?"phone-options":"options");
@@ -45,6 +46,7 @@ for(const mobile of [false,true]){
  else for(const k of ["Space","a"])await page.keyboard.down(k);
  const result=await step(18);
  assert.equal(result.stage,"free");
+ assert.ok(result.render.fov>70 && result.render.fov<110);
  assert.equal(result.flight.mode,"fall");assert(result.flight.vy<0&&result.flight.yaw<0);
  await shot(mobile?"phone":"desktop");
  if(mobile)await touch([]);else for(const k of ["Space","a"])await page.keyboard.up(k);

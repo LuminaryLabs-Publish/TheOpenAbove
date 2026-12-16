@@ -119,7 +119,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
       if(a<2&&frame%4===0)mesh.geometry.computeVertexNormals();
     }
   }
-  function update(state){
+  function update(state,buffet=0){
     const blend=frame&&state.elapsed>=then?1-Math.exp(-13*(state.elapsed-then)):1;
     const pose=(obj,x,y,z,order="XYZ")=>{
       const r=obj.rotation;
@@ -134,6 +134,13 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     root.position.set(state.x,state.y,state.z);
     // The head follows air-relative velocity. Roll about the spine after pitching.
     root.rotation.set(0,-(flying?state.course??state.yaw:state.yaw),flying?0:state.bank,"YXZ");
+    // Apply turbulence only to the rendered rig, never the camera or trajectory.
+    if(flying&&buffet){
+      const t=state.elapsed;
+      root.rotateX(buffet*(.013*Math.sin(41*t)+.006*Math.sin(67*t)));
+      root.rotateY(buffet*.019*Math.sin(33*t));
+      root.rotateZ(buffet*.029*Math.sin(29*t));
+    }
     const drift=Math.sin(state.elapsed*5);
     const flightAngle=state.pitch-Math.PI/2;
     pose(rider,flying?flightAngle:opening?flightAngle*(1-reach):-state.pitch*.53,

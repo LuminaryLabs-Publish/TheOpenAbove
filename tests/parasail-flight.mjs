@@ -40,7 +40,7 @@ const app=readFileSync("src/parasail/parasail-app.js","utf8");
 assert.match(app,/createCanopyRider/);
 assert.match(app,/createWindStreaks/);
 assert.match(app,/new THREE.InstancedMesh/);
-assert.match(app,/PerspectiveCamera\(67,innerWidth\/innerHeight,0\.4,47000\)/);
+assert.match(app,/PerspectiveCamera\(70,innerWidth\/innerHeight,0\.4,47000\)/);
 assert.match(app,/requestAnimationFrame/);
 
 // Domain / Service / Kit steering acceptance: stronger response and wind-supported climb.

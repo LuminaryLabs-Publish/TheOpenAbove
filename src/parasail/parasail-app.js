@@ -1,3 +1,4 @@
+import {flightFov} from "./flight-view.js";
 import {launchInput,readyToFly,hasFlightInput} from "./launch.js";
 import kit from "./flight-kit.json" with {type:"json"};
 import {weather} from "./ecology.js";
@@ -104,7 +105,8 @@ export function startParasail(){
   const scene=new THREE.Scene();
   scene.background=new THREE.Color("#9abec4");
   scene.fog=new THREE.FogExp2("#9cb8bb",.000145);
-  const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,0.4,47000);
+  const lens=flightFov();
+  const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.4,47000);
   const light=new THREE.DirectionalLight("#ffe0b2",2.75);light.position.set(-2200,4500,-2500);
   scene.add(light,new THREE.HemisphereLight("#cce5f3","#547060",2));
   const timing={};
@@ -155,7 +157,8 @@ export function startParasail(){
     light.position.set(-.5,sun.value,-.866);
     light.intensity=(1.4+daylight*1.2)*(1-.55*storm);
     terrain(flight);
-    canopy.update(flight);wake(flight,canopy,reduced);
+    const buffet=reduced?0:THREE.MathUtils.smoothstep(flight.airspeed,35,125);
+    canopy.update(flight,buffet);wake(flight,canopy,reduced);
     puffs(flight,canopy,dt,reduced);
     const started=stage!=="home";
     const intro=started?(stage==="launch"&&!reduced?1-THREE.MathUtils.smoothstep(flight.elapsed,0,1.4):0):1;
@@ -186,25 +189,8 @@ export function startParasail(){
       camera.position.set(flight.x,flight.y+(flight.grounded?.95:.4),flight.z);
       camera.rotation.set(tilt-vertical,-yawView,-flight.bank*.24,"YXZ");
     }
-    const rush=suit&&!reduced?THREE.MathUtils.smoothstep(-flight.vy,19,102):0;
-    if(!reduced){
-      // Bounded, time-based airframe vibration. No accumulated camera drift.
-      const t=flight.elapsed;
-      camera.rotateX(rush*(.008*Math.sin(61*t)+.004*Math.sin(97*t)));
-      camera.rotateY(rush*.006*Math.sin(51*t));
-      camera.rotateZ(rush*.009*Math.sin(37*t));
-      const amp=flight.kick/.18,impulse=amp*amp*Math.cos((.18-flight.kick)*61);
-      camera.translateZ(.27*impulse);
-      camera.rotateZ(.021*impulse);
-      camera.rotateX(-.044*impulse);
-      const kick=Math.min(1,flight.airspeed/150)*.001;
-      camera.rotateX(Math.sin(flight.elapsed*47)*kick+(flight.grounded?.00065*flight.speed*Math.sin(flight.phase*2):0));
-    }
     sky.position.copy(camera.position);
-    const speedBlend=THREE.MathUtils.smoothstep(Math.hypot(flight.horizontalSpeed,flight.vy),29,137);
-    const targetFov=67+(started&&!prefs.reduced?16*speedBlend+9*near+10*rush+
-      4*Math.min(1,flight.recoveryLift/.5):0);
-    camera.fov+=dt?(targetFov-camera.fov)*(1-Math.exp(-4*dt)):targetFov-camera.fov;
+    camera.fov=lens(reduced?0:flight.airspeed,dt,reduced||!started);
     camera.updateProjectionMatrix();
     for(const zone of layers){
       zone.dx=22000*Math.round((flight.x-zone.x)/22000);
@@ -290,6 +276,7 @@ export function startParasail(){
   function restart(body){
     stage=body?.mode?"free":"home";
     flight=stage==="free"?body:spawn();
+    lens(prefs.reduced?0:flight.airspeed,0,true);
     orbit=vertical=yawView=acc=0;viewDistance=4;helmet=false;previousFocus=null;
     show("");draw(0);
   }
@@ -344,6 +331,6 @@ export function startParasail(){
   syncUI();draw(0);$("boot").hidden=true;requestAnimationFrame(loop);
   return {getState:()=>({mode:"parasailing",stage,paused,flight:{...flight,wind:{...flight.wind}},
     terrain:{sampleHeight:ground(flight.x,flight.z),region:regions[district(flight.x,flight.z)[0]][0]},
-    atmosphere:{drawDistance:camera.far},render:{frame,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
+    atmosphere:{drawDistance:camera.far},render:{frame,fov:camera.fov,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
     dispose(){disposed=true;listeners.abort();input.dispose();audio.dispose();renderer.dispose()}};
 }
