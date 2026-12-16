@@ -9,18 +9,18 @@ import {district,regions,clamp} from "./wilderness.js";
 // Reuse the baked alpine meshes at their physical dimensions, independent of terrain LOD.
 export function ecology(scene){
  const landmarks=new T.Group();
- const metal=new T.MeshLambertMaterial({vertexColors:true});
+ const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.54,metalness:.21});
  for(const o of [station,...towers]){
   const mesh=new T.Mesh(shape(o.kind),metal);
   mesh.position.set(o.x,o.y,o.z);
   if(o!==station)mesh.rotation.y=Math.atan2(-128,-59);
-  landmarks.add(mesh);
+  mesh.castShadow=mesh.receiveShadow=true;landmarks.add(mesh);
  }
  const cable=new T.BufferGeometry().setFromPoints(spans.flat().map(p=>new T.Vector3(p.x,p.y,p.z)));
- landmarks.add(new T.LineSegments(cable,new T.LineBasicMaterial({color:0x333e44})));
+ landmarks.add(new T.LineSegments(cable,new T.LineBasicMaterial({color:0x492e21})));
  scene.add(landmarks);
  const clock={value:0},leaves=foliage(clock),models=new Map(),chunks=new Map();
- const stone=new T.MeshLambertMaterial(),buildings=new T.MeshLambertMaterial({vertexColors:true});
+ const stone=new T.MeshLambertMaterial(),buildings=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});
  const matrix=new T.Matrix4(),color=new T.Color();
  function build(i,j){
   const groups=new Map(),node=new T.Group();
@@ -42,9 +42,12 @@ export function ecology(scene){
    list.forEach(({x,y,z,w,h,color:tint},k)=>{
     const buried=home?0:tree?.11:.32;
     matrix.makeScale(w,h*(1+buried),w).setPosition(x,y-h*buried,z);
-    batch.setMatrixAt(k,matrix);batch.setColorAt(k,color.setHex(tint).multiplyScalar(.91+.09*Math.sin(x+z)));
+    batch.setMatrixAt(k,matrix);
+    color.setHex(tint);
+    if(tree)color.offsetHSL(.022*Math.cos(x/44+z/57),.09*Math.sin(z),.048*Math.sin(x*.07+z*.032)+.024);
+    batch.setColorAt(k,color.multiplyScalar(.91+.09*Math.sin(x+z)));
    });
-   node.add(batch);
+   batch.castShadow=batch.receiveShadow=true;node.add(batch);
   }
   scene.add(node);return node;
  }
@@ -78,7 +81,8 @@ export function weather(scene){
   const intensity=mode===2?1:mode===1?0:(wet[a]*(1-f)+wet[b]*f)*(.44+front*.56);
   lines.visible=!reduced&&intensity>.22&&s.y<regions[a][3]&&s.y<3200;
   if(lines.visible){
-   lines.material.opacity=.36*intensity;
+   lines.material.opacity=.29*intensity;
+   lines.material.color.setHex(a===14?0xbbe0d4:a===19?0xb4c8e1:0xc5eaff);
    const wrap=v=>v-36*Math.floor(v/36)-18;
    for(let i=0;i<420;i++){
     const x=s.x+wrap(i*51.72+t*s.wind.x-s.x),y=s.y+wrap(i*10.62-t*31-s.y),z=s.z+wrap(i*i*.69+t*s.wind.z-s.z);

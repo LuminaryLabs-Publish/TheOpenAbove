@@ -2,9 +2,32 @@ import {ecology} from "./ecology.js";
 import * as T from "three";
 import {height,regions,district,clamp,ground} from "./wilderness.js";
 const random=(x,z)=>{const r=Math.sin(x*71.23+z*69.56)*24681;return r-Math.floor(r)};
-const hues=regions.map(r=>new T.Color(r[5]));
-const rock=new T.Color(0x665e59),snow=new T.Color(0xf3faff);
-export function landscape(scene){
+
+const snow=new T.Color(0xf3faff);
+// Rock, ground, vegetation accent, bed frequency and wetness in district order.
+const finishes=[
+ [0x706866,0x687d45,0xb2b86b,.18,.16], // Alpine
+ [0x496682,0xaddbe3,0xe5fafb,.31,.65], // Glacier
+ [0x535955,0x214739,0x729d49,.27,.43], // Evergreen
+ [0xa34c32,0xcd7341,0xf4b973,.12,.02], // Red rock
+ [0x857056,0x60a457,0xffdf9c,.22,.42], // Tropical islands
+ [0x2d2930,0x453a3d,0x9c5236,.4,.34], // Volcanic
+ [0x405567,0x3e715c,0x91a477,.19,.8], // Fjords
+ [0xc78d57,0xe4b56c,0xfbe4a9,.052,0], // Dunes
+ [0x44534c,0x155239,0x599340,.33,.8], // Rainforest
+ [0x756f68,0x9a865b,0xc0b994,.22,.15], // Tundra
+ [0xd0b89b,0x899754,0xc4bd72,.152,.21], // Mediterranean
+ [0x414053,0x92867f,0xbca79b,.23,.12], // High Himalaya
+ [0x974c39,0xa46745,0xe09c65,.075,.04], // Monuments
+ [0x625e56,0x687848,0x9d815d,.25,.47], // Highlands
+ [0x3e514f,0x285b45,0x76a953,.32,.76], // Cloud forest
+ [0x467792,0x8dbdd5,0xb2edf6,.42,.67], // Ice canyon
+ [0x746960,0x59814d,0xb6c178,.15,.52], // Archipelago
+ [0x854638,0xb2694b,0xd49965,.092,.08], // Badlands
+ [0x756863,0x748b47,0xc6b959,.16,.23], // Mountain villages
+ [0x363e4e,0x48594f,0x817c6e,.29,.88] // Storm peaks
+].map(([r,g,a,f,w])=>({rock:new T.Color(r),grass:new T.Color(g),accent:new T.Color(a),freq:f,wet:w}));
+export function landscape(scene,airLight){
  const surface=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
  // World-space, mipmapped rock grain follows the slope without tile seams.
  const pixels=new Uint8Array(256*256*4);
@@ -17,37 +40,67 @@ export function landscape(scene){
  grain.minFilter=T.LinearMipmapLinearFilter;grain.magFilter=T.LinearFilter;grain.needsUpdate=true;
  surface.onBeforeCompile=shader=>{
    shader.uniforms.grain={value:grain};
-   shader.vertexShader="varying vec3 worldP;\n"+shader.vertexShader.replace("#include <begin_vertex>",
-    "#include <begin_vertex>\nworldP=(modelMatrix*vec4(position,1.)).xyz;");
-   shader.fragmentShader="varying vec3 worldP; uniform sampler2D grain;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+   shader.vertexShader="attribute vec4 geology; varying vec4 bedInfo; varying vec3 worldP;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+    "#include <begin_vertex>\nbedInfo=geology;worldP=(modelMatrix*vec4(position,1.)).xyz;");
+   shader.fragmentShader="varying vec4 bedInfo; varying vec3 worldP; uniform sampler2D grain;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
     #include <color_fragment>
     vec2 uvRock=worldP.xz+worldP.y*vec2(.58,.73);
     float strata=texture2D(grain,uvRock*.00042).r+texture2D(grain,uvRock*.0032).r;
     float detail=texture2D(grain,uvRock*.08).r+texture2D(grain,uvRock*.42).r;
-    float bed=worldP.y*.18+worldP.x*.063+worldP.z*.043+strata*2.1;
+    float bed=worldP.y*bedInfo.x+worldP.x*.013+worldP.z*.009+strata*4.2;
     float layers=sin(bed)+.45*sin(3.1*bed)+.23*sin(7.6*bed);
     float cliff=1.-smoothstep(.24,.67,abs(normalize(inverseTransformDirection(vNormal,viewMatrix)).y));
-    diffuseColor.rgb*=1.+cliff*layers*.092*(1.-smoothstep(220.,900.,length(cameraPosition-worldP)));
+    // Break up the distant forest floor with clustered, world-anchored crowns.
+    float grove=texture2D(grain,worldP.xz*.000063).r;
+    float crowns=texture2D(grain,worldP.xz*.00065).r;
+    float wood=bedInfo.w*smoothstep(.65,.93,grove*.65+crowns*.35)*smoothstep(75.,420.,length(cameraPosition-worldP));
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.58,.46)+.23*(crowns-.72),wood);
+    float cracks=smoothstep(.73,.96,abs(sin(bed*.37+strata*.62)));
+    float closeRock=1.-smoothstep(140.,1700.,length(cameraPosition-worldP));
+    float shelf=mix(.5,smoothstep(-.6,.94,layers+.28*detail),.42*closeRock*(1.-smoothstep(.6,3.,fwidth(bed))));
+    diffuseColor.rgb*=mix(vec3(.81,.85,.94),vec3(1.17,1.12,1.04),shelf*cliff+.42*(1.-cliff));
+    diffuseColor.rgb*=1.-.14*cracks*cliff*closeRock;
+    diffuseColor.rgb*=1.+cliff*layers*.055*(1.-smoothstep(220.,900.,length(cameraPosition-worldP)));
     diffuseColor.rgb*=clamp(.98+.57*(strata-1.58)+.42*(detail-1.58),.5,1.25);
    `);
+   shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>",`
+     #include <roughnessmap_fragment>
+     roughnessFactor=clamp(.92-.42*bedInfo.y-.25*bedInfo.z,.31,1.);
+   `).replace("#include <normal_fragment_maps>",`
+     #include <normal_fragment_maps>
+     vec3 bump=texture2D(grain,uvRock*.06).rgb-.5;
+     normal=normalize(normal+closeRock*(bump.x-.29)*vec3(.48,.3,-.53)*(.25+cliff));
+   `);
+   airLight?.apply(shader,"worldP");
  };
- const shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x152237,transparent:true,opacity:.34,depthWrite:false}));
+ const shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x152237,transparent:true,opacity:.19,depthWrite:false}));
  shadow.rotation.x=-Math.PI/2;shadow.scale.set(.47,.79,1);scene.add(shadow);
  const tiles=new Map(),forest=ecology(scene),clock={value:0};
+ const waterTint=new T.Color();
  const lake=new T.Mesh(new T.PlaneGeometry(94000,94000),new T.MeshPhongMaterial({color:0x196580,shininess:60}));
  lake.material.onBeforeCompile=shader=>{
   shader.uniforms.time=clock;
-  shader.vertexShader="varying vec2 waterCoord;\n"+shader.vertexShader.replace("#include <begin_vertex>",
-    "#include <begin_vertex>\nwaterCoord=(modelMatrix*vec4(position,1.)).xz;");
-  shader.fragmentShader="uniform float time; varying vec2 waterCoord;\n"+shader.fragmentShader.replace("#include <normal_fragment_maps>",`
+  shader.vertexShader="varying vec2 waterCoord; varying vec3 waterP;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+    "#include <begin_vertex>\nwaterP=(modelMatrix*vec4(position,1.)).xyz;waterCoord=waterP.xz;");
+  shader.fragmentShader="uniform float time; varying vec2 waterCoord; varying vec3 waterP;\n"+shader.fragmentShader.replace("#include <normal_fragment_maps>",`
     #include <normal_fragment_maps>
-    float ripple=sin(waterCoord.y*.6+time*2.+sin(waterCoord.x*.23))+sin(dot(waterCoord,vec2(.7,.92))+time*3.);
-    normal=normalize(normal+vec3(.035*ripple,.043*sin(waterCoord.x*.41+time),0.));
+    float footprint=max(length(dFdx(waterCoord)),length(dFdy(waterCoord)));
+    float fine=1.-smoothstep(.5,4.,footprint);
+    float waves=sin(waterCoord.x*.075+time*.8+sin(waterCoord.y*.023));
+    waves+=.46*sin(dot(waterCoord,vec2(.018,.035))+time*.54);
+    float ripple=waves+fine*(sin(waterCoord.y*.6+time*2.+sin(waterCoord.x*.23))+sin(dot(waterCoord,vec2(.7,.92))+time*3.));
+    normal=normalize(normal+vec3(.035*ripple,.023*waves+.043*fine*sin(waterCoord.x*.41+time),0.));
   `);
+  shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+    float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+    outgoingLight=mix(outgoingLight,vec3(.41,.69,.88),edge*.72);
+    outgoingLight+=vec3(.24,.32,.3)*fine*smoothstep(2.54,2.95,ripple);
+    #include <opaque_fragment>`);
+  airLight?.apply(shader,"waterP");
  };
  lake.rotation.x=-Math.PI/2;scene.add(lake);
  function tile(u,v,size,n,edges){
-  const cell=size/n,p=[],colors=[],normals=[],index=[],tint=new T.Color();
+  const cell=size/n,p=[],colors=[],geology=[],normals=[],index=[],tint=new T.Color(),stone=new T.Color(),accent=new T.Color();
   function vertex(x,z){
    const h=height(x,z);
    const [a,b,k]=district(x,z),line=regions[a][3]*(1-k)+regions[b][3]*k;
@@ -56,7 +109,15 @@ export function landscape(scene){
    const length=Math.hypot(dx,16,dz),slope=Math.hypot(dx,dz)/16;
    // Snow settles on shoulders and ledges, leaving steep faces exposed.
    const ice=clamp((h-line)/160+.45+random(x,z)*.3-slope*.53)*clamp(1.65-slope*.84);
-   tint.copy(hues[a]).lerp(hues[b],k).lerp(rock,clamp(slope-.34)*.86).lerp(snow,ice);
+   const A=finishes[a],B=finishes[b];
+   const patch=.5+.22*Math.sin(x/99+Math.sin(z/83))+.18*Math.cos(z/64+x/148)+.1*Math.sin(x/24-z/36);
+   const shore=clamp(1-h/29)*clamp(1-slope);
+   stone.copy(A.rock).lerp(B.rock,k);
+   accent.copy(A.accent).lerp(B.accent,k);
+   tint.copy(A.grass).lerp(B.grass,k).lerp(accent,clamp(.68*patch*patch+shore))
+     .lerp(stone,clamp((slope-.28)*.93)).lerp(snow,ice);
+   const wet=T.MathUtils.lerp(A.wet,B.wet,k);
+   geology.push(T.MathUtils.lerp(A.freq,B.freq,k),wet,ice,T.MathUtils.lerp(regions[a][4],regions[b][4],k)*clamp(1.4-slope*1.6)*clamp((line-h-60)/150));
    tint.multiplyScalar(.8+.09*random(x,z)+.05*Math.cos(h*.22));
    p.push(x-u,h,z-v);colors.push(tint.r,tint.g,tint.b);
    normals.push(dx/length,16/length,dz/length);
@@ -86,13 +147,18 @@ export function landscape(scene){
   const g=new T.BufferGeometry();
   g.setAttribute("position",new T.Float32BufferAttribute(p,3));
   g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  g.setAttribute("geology",new T.Float32BufferAttribute(geology,4));
   g.setAttribute("normal",new T.Float32BufferAttribute(normals,3));g.setIndex(index);
   const mesh=new T.Mesh(g,surface);mesh.position.set(u,0,v);
+  mesh.receiveShadow=size<=512;mesh.castShadow=size<=512;
   scene.add(mesh);return mesh;
  }
  let last="";
  function refresh(s){
   clock.value=s.elapsed;forest(s);
+  const [a,b,f]=district(s.x,s.z);
+  const sea=id=>id===4?0x138f96:id===16?0x126980:id===6?0x21435a:id===10?0x197f99:0x1c5b70;
+  lake.material.color.setHex(sea(a)).lerp(waterTint.setHex(sea(b)),f);
   shadow.visible=s.grounded;
   if(s.grounded){
     shadow.position.set(s.x,ground(s.x,s.z)+.035,s.z);
@@ -142,6 +208,7 @@ export function landscape(scene){
    m.removeFromParent();m.geometry.dispose();m.children.forEach(c=>c.dispose());tiles.delete(key);
   }
  }
+ refresh.dispose=()=>grain.dispose();
  return refresh;
 }
 // Wind-blown snow and dust. Each sample lives in world coordinates.

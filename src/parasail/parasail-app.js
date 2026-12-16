@@ -1,5 +1,8 @@
+import {atmosphere} from "./atmosphere.js";
 import {streamers} from "./streamers.js";
-import {flightFov} from "./flight-view.js";
+import {flightIntent} from "../domains/parasailing/flight-intent.js";
+import {contact} from "./habitat.js";
+import {flightFov,chaseArm} from "./flight-view.js";
 import {launchInput,readyToFly,hasFlightInput} from "./launch.js";
 import kit from "./flight-kit.json" with {type:"json"};
 import {weather} from "./ecology.js";
@@ -18,7 +21,7 @@ import {createCanopyRider} from "./wing.js";
 function createWindStreaks(scene){
   const count=300;
   const cylinder=new THREE.CylinderGeometry(.26,.67,1,5,1,true);
-  const material=new THREE.MeshBasicMaterial({color:"#ffffff",transparent:true,opacity:.7,depthWrite:false});
+  const material=new THREE.MeshBasicMaterial({color:"#ffffff",transparent:true,opacity:.45,depthWrite:false});
   const mesh=new THREE.InstancedMesh(cylinder,material,count);
   mesh.frustumCulled=false;
   const colors=[new THREE.Color("#bcefe9"),new THREE.Color("#72d2ff"),new THREE.Color("#ffa44e")];
@@ -69,29 +72,30 @@ function createWindStreaks(scene){
   return {mesh,update,reset(){for(const seed of seeds)seed.t=null}};
 }
 function controls(active){
-  const keys=new Set(),pointer=new Set(),listeners=new AbortController();
+  const keys=new Set(),pointer=new Map(),listeners=new AbortController();
   let touch=false,toggle=false;
   const kd=e=>{if(!active()||e.target.closest?.("button,select,input"))return;if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code))e.preventDefault();if(e.code==="KeyC"&&!e.repeat)toggle=true;touch=false;keys.add(e.code);};
   const ku=e=>keys.delete(e.code),blur=()=>{toggle=false;keys.clear();pointer.clear();document.querySelectorAll("[data-control]").forEach(b=>b.classList.remove("active"))};
   addEventListener("keydown",kd);addEventListener("keyup",ku);addEventListener("blur",blur);
   for(const button of document.querySelectorAll("[data-control]")){
     const type=button.dataset.control;
-    const down=e=>{if(!active())return;touch=true;e.preventDefault();button.setPointerCapture?.(e.pointerId);pointer.add(type);button.classList.add("active");};
+    const down=e=>{if(!active())return;touch=true;e.preventDefault();button.setPointerCapture?.(e.pointerId);pointer.set(e.pointerId,type);button.classList.add("active");};
     const up=()=>{pointer.delete(type);button.classList.remove("active");};
     const {signal}=listeners;
     button.addEventListener("pointerdown",down,{signal});button.addEventListener("pointerup",up,{signal});
     button.addEventListener("pointercancel",up,{signal});button.addEventListener("lostpointercapture",up,{signal});
   }
-  $("cut").addEventListener("click",()=>{if(active()){toggle=true;$("game").focus()}},{signal:listeners.signal});
+  $("cut").addEventListener("click",()=>{if(active()&&!$("cut").matches("[data-view]")){toggle=true;$("game").focus()}},{signal:listeners.signal});
+  const held=type=>{for(const key of pointer.values())if(key===type)return true;return false};
   function consume(){const value=toggle;toggle=false;return value}
   return {get touch(){return touch},clear:blur,read:grounded=>({
     toggle:consume(),
-    turn:Number(keys.has("KeyD")||keys.has("ArrowRight")||pointer.has("right"))-
-      Number(keys.has("KeyA")||keys.has("ArrowLeft")||pointer.has("left")),
-    lift:Number(keys.has(grounded?"KeyW":"KeyS")||keys.has(grounded?"ArrowUp":"ArrowDown")||pointer.has("up"))-
-      Number(keys.has(grounded?"KeyS":"KeyW")||keys.has(grounded?"ArrowDown":"ArrowUp")||pointer.has("down")),
-    brake:keys.has("ShiftLeft")||keys.has("ShiftRight")||pointer.has("brake"),
-    collapse:keys.has("Space")||pointer.has("tuck")
+    turn:Number(keys.has("KeyD")||keys.has("ArrowRight")||held("right"))-
+      Number(keys.has("KeyA")||keys.has("ArrowLeft")||held("left")),
+    lift:Number(keys.has(grounded?"KeyW":"KeyS")||keys.has(grounded?"ArrowUp":"ArrowDown")||held("up"))-
+      Number(keys.has(grounded?"KeyS":"KeyW")||keys.has(grounded?"ArrowDown":"ArrowUp")||held("down")),
+    brake:keys.has("ShiftLeft")||keys.has("ShiftRight")||held("brake"),
+    collapse:keys.has("Space")||held("tuck")
   }),dispose(){
     listeners.abort();removeEventListener("keydown",kd);removeEventListener("keyup",ku);removeEventListener("blur",blur);
   }};
@@ -109,32 +113,27 @@ export function startParasail(){
   const lens=flightFov();
   const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.4,47000);
   const light=new THREE.DirectionalLight("#ffe0b2",2.75);light.position.set(-2200,4500,-2500);
-  scene.add(light,new THREE.HemisphereLight("#cce5f3","#547060",2));
+  const fill=new THREE.HemisphereLight("#c1e1ff","#a17b69",1.85);
+  scene.add(light,light.target,fill);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFShadowMap;
+  light.castShadow=true;
+  light.shadow.mapSize.set(1024,1024);
+  Object.assign(light.shadow.camera,{left:-125,right:125,top:125,bottom:-125,near:1,far:1600});
+  light.shadow.camera.updateProjectionMatrix();
+  light.shadow.normalBias=.14;light.shadow.bias=-.00016;
+  const airLight=atmosphere(scene);
   const timing={};
   let mark=performance.now();
   function sample(name){const now=performance.now();timing[name]=+(now-mark).toFixed(3);mark=now}
-  const climate=weather(scene),terrain=landscape(scene),puffs=particles(scene);
-  const layers=Array.from({length:154},(_,i)=>({wrap:true,x:(hash(i,8)-.5)*22000,
+  const climate=weather(scene),terrain=landscape(scene,airLight),puffs=particles(scene);
+  const layers=Array.from({length:154},(_,i)=>({wrap:true,profile:i%3,x:(hash(i,8)-.5)*22000,
     z:(hash(i,35)-.5)*22000,y:920+hash(i,19)*2200+(i%5===0?2950:0)}));
   const clouds=createCloudComboVisualKit(scene,layers,()=>null,windAt);
   const tint=new THREE.Color(),sun={value:0};
-  const sky=new THREE.Mesh(new THREE.SphereGeometry(42000,32,16),new THREE.ShaderMaterial({
-    uniforms:{sun,cloudShade:{value:0}},side:THREE.BackSide,depthWrite:false,
-    vertexShader:`varying vec3 ray;
-    void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform float sun; uniform float cloudShade; varying vec3 ray;
-    void main(){
-      vec3 d=normalize(ray);
-      float light=max(0.,dot(d,normalize(vec3(-.5,sun,-.8660254))));
-      vec3 c=mix(mix(vec3(.79,.83,.82),vec3(.77,.87,.96),smoothstep(.26,1.36,sun)),vec3(.10,.44,.71),smoothstep(-.06,.59,d.y));
-      float glow=pow(max(0.,1.-abs(d.y-.025)),10.)*(1.-smoothstep(.26,1.2,sun));
-      c=mix(c,vec3(1.,.80,.61),glow*(.18+.44*pow(light,3.)));
-      c+=vec3(.42,.21,.075)*pow(light,30.)+vec3(.44,.46,.42)*smoothstep(.9994,.99985,light);
-      gl_FragColor=vec4(mix(c,vec3(.22,.31,.39),cloudShade*.74),1.);
-    }`
-  }));
-  sky.renderOrder=1;scene.add(sky);
-  let canopy=createCanopyRider();scene.add(canopy.root);
+  const sky=airLight.sky;
+  const world={windAt,ground};
+  let canopy=createCanopyRider(undefined,undefined,0,world);scene.add(canopy.root);
   const currents=streamers(scene),ribbons=createWindStreaks(scene),wake=slipstream(scene),audio=flightSound();
   const prefs={wind:.8,harness:.68,music:0,vario:0,fabric:.63,look:true,reduced:matchMedia("(prefers-reduced-motion:reduce)").matches};
   let flight=spawn(),paused=false,disposed=false,frame=0,last=performance.now(),acc=0;
@@ -143,52 +142,71 @@ export function startParasail(){
   const input=controls(()=>!paused&&stage!=="home"&&stage!=="impact");
   const touchScreen=matchMedia("(pointer:coarse),(max-width:700px)");
   let weatherMode=0;
-  const look=new THREE.Vector3();
+  const look=new THREE.Vector3(),arm=chaseArm(ground,contact),intent=flightIntent();
+  let looking=false,drag=null,lastPointer=null,steered=false;
+  const manual=()=>!paused&&(stage==="guide"||stage==="free");
+  function clearAim(){
+    looking=steered=false;drag=lastPointer=null;
+    intent.reset();orbit=vertical=0;
+    if(document.pointerLockElement===$("game"))document.exitPointerLock();
+  }
   function draw(dt){
     const [area,nextArea,mix]=district(flight.x,flight.z);
     const reduced=prefs.reduced,mist=area===14||area===19;
     const storm=climate(flight,reduced,weatherMode);
     const daylight=.5+.5*Math.cos(flight.elapsed/290);
-    sun.value=.14+daylight*.62;
+    sun.value=.17+daylight*.23;
     const haze=id=>id===14||id===19?.000145:.000072;
     scene.fog.density=haze(area)*(1-mix)+haze(nextArea)*mix+storm*.00012;
     const skyTone=id=>[3,5,7,12,17].includes(id)?0xefd6b0:[14,19].includes(id)?0x9baaba:0xc9dce7;
     scene.fog.color.set(skyTone(area)).lerp(tint.set(skyTone(nextArea)),mix);
-    sky.material.uniforms.cloudShade.value=storm;
-    light.position.set(-.5,sun.value,-.866);
-    light.intensity=(1.4+daylight*1.2)*(1-.55*storm);
+    const quality=Number($("quality").value);
+    airLight.update(flight,storm,sun.value,quality,mist);
+    light.target.position.set(Math.round(flight.x),Math.round(flight.y),Math.round(flight.z));
+    light.position.set(-.5,sun.value,-.866).multiplyScalar(700).add(light.target.position);
+    light.castShadow=quality>=1;
+    fill.intensity=1.6+storm*.46;
+    light.intensity=(1.8+daylight*1.85)*(1-.55*storm);
     terrain(flight);
     const buffet=reduced?0:THREE.MathUtils.smoothstep(flight.airspeed,35,125);
     canopy.update(flight,buffet);wake(flight,canopy,reduced);
     puffs(flight,canopy,dt,reduced);
     const started=stage!=="home";
     const intro=started?(stage==="launch"&&!reduced?1-THREE.MathUtils.smoothstep(flight.elapsed,0,1.4):0):1;
-    const aim=intro*(reduced?0:.065*Math.sin(flight.elapsed*.28))+flight.yaw+orbit-(reduced?0:flight.bank*.14);
-    yawView=dt&&prefs.look&&!prefs.reduced?yawView+(aim-yawView)*(1-Math.exp(-(flight.mode==="wingsuit"||flight.mode==="fall"?14:7)*dt)):aim;
+    if(!looking){
+      const decay=reduced?0:Math.exp(-dt*9);
+      orbit*=decay;vertical*=decay;
+    }
+    const lead=intent.lead(flight);
+    const aim=lead+intro*(reduced?0:.065*Math.sin(flight.elapsed*.28))+flight.yaw+orbit-(reduced?0:flight.bank*.14);
+    yawView=dt&&!looking&&Math.abs(lead)<.001&&prefs.look&&!prefs.reduced?yawView+(aim-yawView)*(1-Math.exp(-(flight.mode==="wingsuit"||flight.mode==="fall"?14:7)*dt)):aim;
     const suit=suitActive(flight),near=prefs.reduced?0:flight.near;
     const reach=flight.inflation;
     const wide=Math.max(14.65,10.5/camera.aspect);
     const close=Math.max(3.55+intro*1.4,2.35/camera.aspect)-.53*near;
-    const distance=close+(wide-close)*reach;
+    const speedBack=(reduced?0:.9)*THREE.MathUtils.smoothstep(flight.airspeed,40,135)*(1-reach);
+    const distance=speedBack+close+(wide-close)*reach;
     viewDistance=dt?viewDistance+(distance-viewDistance)*(1-Math.exp(-6*dt)):distance;
     const sin=Math.sin(yawView),cos=Math.cos(yawView);
     const portrait=camera.aspect<=.9;
     const offset=portrait?0:-intro*camera.aspect*.29*viewDistance;
     // Follow the velocity in a dive. Keep the horizon readable when pulling up.
-    const tilt=suit?clamp(flight.pitch,-1.29,.61):0;
-    const elevation=vertical+(flight.grounded?.21:.34-.88*tilt-.08*near);
-    const back=viewDistance*Math.cos(elevation)*(1-reach)+viewDistance*reach;
-    const up=(.38+viewDistance*Math.sin(elevation))*(1-reach)+(4+viewDistance*.22)*reach;
+    const tilt=(suit?clamp(flight.pitch,-1.29,.61):0);
+    const pitchLead=intent.trim*(suit?.34:.12);
+    const elevation=clamp(vertical-pitchLead+(flight.grounded?.21:.34-.88*tilt-.08*near),-1.39,1.52);
+    const back=viewDistance*Math.cos(elevation)*(1-reach)+viewDistance*reach*Math.cos(vertical);
+    const up=(.38+viewDistance*Math.sin(elevation))*(1-reach)+(4+viewDistance*(.22+Math.sin(vertical)))*reach;
     camera.position.set(flight.x-sin*back,flight.y+up,flight.z+cos*back);
-    camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+1.2);
+    camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+.9);
     const center=(flight.grounded?.38:.72)+.32*tilt+3.05*reach+(portrait?intro*viewDistance*.038:0);
     look.set(flight.x+cos*offset,flight.y+center,flight.z+sin*offset);
+    if(!helmet&&!flight.grounded)arm(camera,flight,dt);
     camera.lookAt(look);
     if(started&&!prefs.reduced)camera.rotateZ(flight.bank*.115*(1-reach));
     canopy.root.visible=!helmet;
     if(helmet){
       camera.position.set(flight.x,flight.y+(flight.grounded?.95:.4),flight.z);
-      camera.rotation.set(tilt-vertical,-yawView,-flight.bank*.24,"YXZ");
+      camera.rotation.set(tilt+pitchLead-vertical,-yawView,reduced?0:-flight.bank*.24,"YXZ");
     }
     if(stage==="impact"&&!reduced){
       const t=crashTime;
@@ -207,11 +225,13 @@ export function startParasail(){
     clouds.update(flight.elapsed,reduced,mist);
     ribbons.update(flight,()=>true,reduced);
     currents(flight,camera,reduced);
+    airLight.render(renderer,camera);
     renderer.render(scene,camera);
     if(stage==="launch"&&flight.elapsed>.36)$("home").hidden=true;
     const label=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
     label("up",flight.grounded?"Run":"Pull");label("dive",flight.grounded?"Jump":flight.inflation?"Fold":"Dive");
     label("brake",flight.grounded?"Sprint":"Flare");
+    $("cut").toggleAttribute("data-view",flight.grounded);
     label("cut",flight.grounded?"View":flight.inflation?"Cut":"Chute");
   }
   const canvas=$("game"),listeners=new AbortController();
@@ -235,7 +255,7 @@ export function startParasail(){
     $("launchPause").hidden=paused||!launch||!touchScreen.matches;
   }
   function show(next){
-    input.clear();
+    input.clear();clearAim();
     panel=next;syncUI();
     audio.active(!paused&&stage!=="home"&&stage!=="impact",prefs);
     if(paused){$(panel).scrollTop=0;$(panel).querySelector("button").focus({preventScroll:true})}
@@ -269,8 +289,8 @@ export function startParasail(){
   choose("trim",["Amber","Coral","Gold","Lagoon","Lemon"]);
   for(const id of ["pilot","wing","trim"])$(id).onchange=()=>{
     const trim=Number($("trim").value);
-    const rig=createCanopyRider(5*Number($("pilot").value)+trim,5*Number($("wing").value)+trim,flight.serial);
-    canopy.dispose();canopy=rig;scene.add(canopy.root);
+    const rig=createCanopyRider(5*Number($("pilot").value)+trim,5*Number($("wing").value)+trim,flight.serial,world);
+    canopy.dispose();canopy=rig;scene.add(canopy.root);draw(0);
   };
   $("weather").onclick=()=>{
    weatherMode=(weatherMode+1)%3;$("weather").textContent=["Weather · Auto","Weather · Clear","Weather · Storm"][weatherMode];
@@ -306,13 +326,60 @@ export function startParasail(){
     if(!paused)audio.active(true,prefs);
   });
   on(window,"pointerdown",()=>{if(!paused&&stage!=="home"&&stage!=="impact")audio.active(true,prefs)});
-  on(canvas,"pointerdown",e=>canvas.setPointerCapture(e.pointerId));
-  on(canvas,"pointermove",e=>{
-    if(canvas.hasPointerCapture(e.pointerId)){
-      orbit+=e.movementX*.006;vertical=clamp(vertical-e.movementY*.005,-.65,.75);
+  const classic=()=>$("steering").value==="classic"||flight.grounded;
+  function finishDrag(e){
+    if(e&&drag!==e.pointerId)return;
+    drag=null;looking=false;lastPointer=null;
+  }
+  on(canvas,"contextmenu",e=>{if(manual())e.preventDefault()});
+  on(canvas,"pointerdown",e=>{
+    if(!manual()||drag!==null)return;
+    drag=e.pointerId;looking=e.button===2||classic();
+    lastPointer=[e.clientX,e.clientY];
+    if(!document.pointerLockElement)canvas.setPointerCapture(e.pointerId);
+    if(!looking&&e.pointerType==="mouse"&&$("capture").checked&&!document.pointerLockElement){
+      canvas.requestPointerLock?.()?.catch(()=>{lastPointer=null});
     }
   });
-  on(canvas,"pointerup",()=>{orbit=vertical=0});
+  on(canvas,"pointermove",e=>{
+    if(!manual()||drag!==null&&drag!==e.pointerId)return;
+    const locked=document.pointerLockElement===canvas;
+    if(e.pointerType!=="mouse"&&drag===null)return;
+    const prior=lastPointer;lastPointer=[e.clientX,e.clientY];
+    if(!prior&&!locked)return;
+    const dx=locked?e.movementX:e.clientX-prior[0],dy=locked?e.movementY:e.clientY-prior[1];
+    if(!dx&&!dy)return;
+    const k=Number($("sensitivity").value)*.0045*(e.pointerType==="touch"?1.8:1);
+    if(looking){
+      orbit+=dx*k;vertical=clamp(vertical-dy*k,-1.32,1.32);
+    }else if(!classic()){
+      intent.aim(flight,dx*k,dy*k*($("invert").checked?1:-1));
+      steered=true;
+    }
+  });
+  on(canvas,"pointerleave",()=>{if(drag===null)lastPointer=null});
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(canvas,event,finishDrag);
+  on(document,"pointerlockchange",()=>{
+    lastPointer=null;
+    if(!document.pointerLockElement){finishDrag();input.clear()}
+  });
+  on($("eye"),"pointerdown",e=>{
+    if(!manual()||drag!==null)return;
+    drag=e.pointerId;looking=true;
+    $("eye").setPointerCapture(drag);
+    lastPointer=[e.clientX,e.clientY];
+  });
+  on($("eye"),"pointermove",e=>{
+    if(!looking||drag!==e.pointerId)return;
+    orbit+=(e.clientX-lastPointer[0])*.012;
+    vertical=clamp(vertical-(e.clientY-lastPointer[1])*.012,-1.32,1.32);
+    lastPointer=[e.clientX,e.clientY];
+  });
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])on($("eye"),event,finishDrag);
+  on($("view"),"click",()=>{if(manual()){helmet=!helmet;canvas.focus()}});
+  on($("steering"),"change",()=>{
+    $("hint").classList.toggle("classic",$("steering").value==="classic");
+  });
   on(window,"blur",()=>{if(!paused&&stage!=="home"&&stage!=="impact")show("menu")});
   on(window,"resize",()=>{resize();if(paused)draw(0)});
   $("cut").onclick=()=>{if(flight.grounded)helmet=!helmet};
@@ -342,13 +409,14 @@ export function startParasail(){
           step(flight,launchInput(flight));
           if(readyToFly(flight)){stage="guide";syncUI()}
         }else{
-          const controls=input.read(flight.grounded);
-          if(stage==="guide"&&(hasFlightInput(controls)||flight.grounded)){stage="free";syncUI()}
+          const controls=intent.read(flight,input.read(flight.grounded),1/120);
+          if(stage==="guide"&&(steered||hasFlightInput(controls)||flight.grounded)){stage="free";syncUI()}
           step(flight,controls);
+          if(flight.grounded)intent.reset();
         }
         if(flight.crash){
           stage="impact";crashTime=acc=0;helmet=false;
-          input.clear();audio.impact();syncUI();
+          input.clear();clearAim();audio.impact();syncUI();
           $("retry").focus({preventScroll:true});break;
         }
         acc-=1/120;
@@ -358,8 +426,17 @@ export function startParasail(){
     requestAnimationFrame(loop);
   }
   syncUI();draw(0);$("boot").hidden=true;requestAnimationFrame(loop);
-  return {getState:()=>({mode:"parasailing",stage,paused,flight:{...flight,wind:{...flight.wind}},
+  return {getState:()=>({mode:"parasailing",stage,paused,aim:{looking,lead:intent.lead(flight),trim:intent.trim,orbit,vertical},flight:{...flight,wind:{...flight.wind}},
     terrain:{sampleHeight:ground(flight.x,flight.z),region:regions[district(flight.x,flight.z)[0]][0]},
-    atmosphere:{drawDistance:camera.far},render:{frame,fov:camera.fov,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
-    dispose(){disposed=true;listeners.abort();input.dispose();audio.dispose();renderer.dispose()}};
+    atmosphere:{drawDistance:camera.far,quality:Number($("quality").value),shadows:light.castShadow,shafts:Number($("quality").value)>=1},render:{frame,fov:camera.fov,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
+    dispose(){disposed=true;clearAim();listeners.abort();input.dispose();audio.dispose();
+      canopy.dispose();terrain.dispose();clouds.dispose();airLight.dispose();light.shadow.dispose();
+      const resources=new Set();
+      scene.traverse(o=>{
+        if(o.geometry)resources.add(o.geometry);
+        if(o.material)resources.add(o.material);
+        if(o.isInstancedMesh)resources.add(o);
+      });
+      for(const resource of resources)resource.dispose();
+      renderer.dispose()}};
 }

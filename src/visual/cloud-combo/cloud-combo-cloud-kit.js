@@ -49,6 +49,9 @@ export function createCloudComboVisualKit(scene,zones=[],sample,atmosphere=windA
     const a=13*i+j*2.4,r=46+68*Math.abs(Math.sin(a*.76));
     dummy.position.set(zone.x+Math.cos(a)*r*1.25,zone.y+Math.sin(a*3.7)*35,zone.z+Math.sin(a)*r);
     dummy.scale.set(220+120*Math.cos(a),58+r*(.86+.25*Math.sin(i)),1);
+    if(zone.profile===0)dummy.scale.set(490+r,62+r*.23,1);
+    if(zone.profile===1)dummy.scale.multiplyScalar(1.6);
+    if(zone.profile===2){dummy.scale.set(300+r,182+r,1);dummy.position.y+=95*Math.sin(a);}
     if(zone.mist)dummy.scale.set(350,72,1);
     if(sample)base[i*lobes+j]=dummy.position.clone();
     dummy.updateMatrix();

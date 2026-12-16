@@ -3,11 +3,13 @@ import {suitFabric} from "./suit-fabric.js";
 import {suitActive} from "./wingsuit.js";
 import kit from "./flight-kit.json" with {type:"json"};
 import art from "./pilot.json" with {type:"json"};
-import {windAt,terrainHeight} from "./parasail-flight-sim.js";
+import {windAt as legacyWind,terrainHeight as legacyHeight} from "./parasail-flight-sim.js";
 import * as THREE from "three";
 import {airfoil} from "./airfoil.js";
 
-export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.location?.search).get("kit")),wingId,initialSerial=0){
+export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.location?.search).get("kit")),wingId,initialSerial=0,world=null){
+  // Keep the original terrain and two-point line contract for legacy consumers.
+  const windAt=world?.windAt??legacyWind,terrainHeight=world?.ground??legacyHeight;
   const id=Number.isSafeInteger(seed)?Math.abs(seed):0;
   const pilot=kit.pilots[Math.floor(id/5)%8],fit=pilot.fit[id%5]*.001;
   const palette=art.palette.map(hex=>new THREE.Color("#"+hex));
@@ -16,10 +18,10 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
   palette[11].set(["#094661","#7d2338","#14558b","#463079","#126059"][id%5]);
   palette[5].set(["#fff3de","#ffae45","#d4ebff","#66dfdd","#ff7866"][id%5]);
   palette[1].set(["#2a3c54","#602d42","#254e75","#403969","#244a40"][id%5]);
-  for(const [i,hex] of Object.entries({1:0x202832,2:0x912e19,3:0x263344,4:0x526470,5:0xff7529,11:0x111d29}))palette[i].setHex(hex);
+  if(id===0)for(const [i,hex] of Object.entries({1:0x202832,2:0x912e19,3:0x263344,4:0x526470,5:0xff7529,11:0x111d29}))palette[i].setHex(hex);
   const root=new THREE.Group(),rider=new THREE.Group();
   root.add(rider);rider.scale.setScalar(1.2);
-  const shell=new THREE.MeshPhongMaterial({vertexColors:true,specular:0x536078,shininess:21});
+  const shell=new THREE.MeshPhongMaterial({vertexColors:true,specular:0x8e9cac,shininess:36,emissive:0x111827});
   function part(name){
     const {vertices,faces,colors,origin}=art.parts[name];
     const geometry=new THREE.BufferGeometry();
@@ -46,15 +48,17 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
   rider.add(part("Pilot"),...arms,...legs);
   const fabricPose=suitFabric(rider,arms,legs,palette);
   flightGear(rider,arms,legs);
+  rider.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
+  wing.castShadow=true;
   let fabric=wing.geometry.attributes.position;
   const rest=fabric.array.slice(),line=new THREE.BufferGeometry();
 
-  const lines=new THREE.BufferAttribute(new Float32Array(2*8*6),3);
+  const lines=new THREE.BufferAttribute(new Float32Array(2*8*(world?12:6)),3);
   line.setAttribute("position",lines);
   const yarn=[];
   for(let i=0;i<16;i++){
     const tint=new THREE.Color(i%8>=6?0xf55519:i%8<3?0x124f62:0x273143);
-    yarn.push(...tint.toArray(),...tint.toArray());
+    for(let j=0;j<(world?4:2);j++)yarn.push(...tint.toArray());
   }
   line.setAttribute("color",new THREE.Float32BufferAttribute(yarn,3));
   const rig=new THREE.LineSegments(line,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.78}));
@@ -170,7 +174,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     for(const [side,arm] of arms.entries()){
       const sign=side?1:-1;
       const brake=side?state.rightBrake:state.leftBrake;
-      const sweep=flying?(free?2.9:1.83+.14*sign*state.bank+.035*drift):1.03+.91*(1-reach)+.72*brake;
+      const sweep=flying?(free?2.9:1.83+.14*sign*state.bank+.08*sign*(state.lean||0)+.035*drift):1.03+.91*(1-reach)+.72*brake+.19*state.canopyCollapse;
       pose(arm,flying?.06+.1*sign*state.bank:-.08,.18*sign,-sign*sweep,"ZXY");
       arm.updateMatrix();
       if(!rig.visible)continue;
@@ -182,6 +186,10 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
         const v=(80+sign*[5,15,25,40,55,75,35,65][k])*24+(control?11:18);
         tip.fromBufferAttribute(fabric,v);
         lines.setXYZ(n++,anchor.x,anchor.y,anchor.z);
+        const slack=state.canopyCollapse*.55+(1-reach)*.24;
+        const sag=slack*(.85+.15*Math.cos(k+state.elapsed*5));
+        if(world)for(let j=0;j<2;j++)lines.setXYZ(n++,(anchor.x+tip.x)/2+sign*sag*.55,
+          (anchor.y+tip.y)/2-sag,(anchor.z+tip.z)/2+.18*sag);
         lines.setXYZ(n++,tip.x,tip.y,tip.z);
       }
     }
