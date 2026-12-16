@@ -30,7 +30,7 @@ for(const mobile of [false,true]){
  const touch=async selectors=>session.send("Input.dispatchTouchEvent",{
    type:selectors.length?"touchStart":"touchEnd",touchPoints:await Promise.all(selectors.map(async(sel,id)=>({...await point(sel),id})))});
  if(mobile)await touch(["#up"]);else await page.keyboard.down("w");
- const launch=await step(54);
+ const launch=await step(21);
  assert.equal(launch.flight.mode,"fall");
  if(mobile)await touch([]);else await page.keyboard.up("w");
  assert.equal((await step(16)).flight.mode,"wingsuit");

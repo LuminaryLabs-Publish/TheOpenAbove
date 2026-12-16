@@ -6,8 +6,8 @@ function run(seconds,controls={}){
  for(let i=0;i<seconds*120;i++)step(s,{lift:0,turn:0,...controls});
  assert.ok([s.x,s.y,s.z,s.vy,s.airspeed].every(Number.isFinite));
 }
-run(2);assert.equal(s.z,0);
-run(5.5,{lift:1});assert.equal(s.mode,"fall");assert.ok(s.vz<-6);
+run(2);assert.equal(s.z,-16);
+run(2.15,{lift:1});assert.equal(s.mode,"fall");assert.ok(s.vz<-6);
 run(2);assert.equal(s.mode,"wingsuit");
 run(10,{collapse:true});assert.ok(s.vy<-82);
 const speed=s.airspeed;run(1.8,{lift:1});const low=s.y;
@@ -25,3 +25,40 @@ for(let i=-20;i<20;i++){
 }
 assert.equal(seen.size,regions.length);
 console.log("Run, dive, unpowered altitude recovery, landing, relaunch and 20 regions passed");
+
+// Exercise the actual placements, including both sides of the canopy control.
+const {objectAt,contact,station,towers,spans}=await import("../src/parasail/habitat.js");
+const {airStart}=await import("../src/parasail/traverse.js");
+const objects=new Map();
+for(let j=-500;j<0&&objects.size<3;j++)for(let i=0;i<36;i++){
+ const o=objectAt(i,j);if(o&&!objects.has(o.kind))objects.set(o.kind,o);
+}
+assert.equal(objects.size,3);
+for(const o of [...objects.values(),station,...towers]){
+ const h=o.y+o.h*.49;
+ assert.equal(contact(o.x-.4,h,o.z,o.x+.4,h,o.z)?.kind,o.kind);
+ assert.notEqual(contact(o.x,h+100,o.z,o.x,h+100,o.z)?.kind,o.kind);
+}
+for(const [a,b] of spans.filter((_,i)=>i%24===12)){
+ const x=(a.x+b.x)/2,y=(a.y+b.y)/2,z=(a.z+b.z)/2;
+ assert.equal(contact(x,y,z-.5,x,y,z+.5)?.kind,"cable");
+}
+const entry=spawn();
+let launchTime=0;
+while(entry.grounded&&launchTime<3){step(entry,{turn:0,lift:1});launchTime+=1/120}
+assert.ok(launchTime<2.1&&launchTime>1.7);
+assert.ok(entry.kick>0);
+for(let i=0;i<26;i++)step(entry,{turn:0,lift:0});
+assert.equal(entry.kick,0);
+for(let id=0;id<regions.length;id++){
+ const body=airStart(id);
+ assert.equal(district(body.x,body.z)[0],id);
+ for(let n=0;n<480;n++)step(body,{lift:n>340?1:0,turn:.42,jet:n<120,toggle:n===120});
+ assert.ok(Number.isFinite(body.y)&&body.mode==="glide"&&body.rightBrake>.4&&body.sway!==0);
+}
+const water=airStart(4);
+assert.equal(ground(water.x,water.z),0);
+Object.assign(water,{y:1.05,vy:-26});
+step(water,{turn:0,lift:0});assert.ok(water.water&&water.grounded);
+step(water,{turn:0,lift:1,jet:true});assert.ok(!water.grounded&&!water.water);
+console.log("Summit sprint",launchTime,"s, brake lines, all regional starts, scenery, cable and water contacts passed");

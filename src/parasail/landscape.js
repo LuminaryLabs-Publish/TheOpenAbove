@@ -1,3 +1,4 @@
+import {ecology} from "./ecology.js";
 import * as T from "three";
 import {height,regions,district,clamp,ground} from "./wilderness.js";
 const random=(x,z)=>{const r=Math.sin(x*71.23+z*69.56)*24681;return r-Math.floor(r)};
@@ -28,26 +29,28 @@ export function landscape(scene){
  };
  const shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x152237,transparent:true,opacity:.34,depthWrite:false}));
  shadow.rotation.x=-Math.PI/2;shadow.scale.set(.47,.79,1);scene.add(shadow);
- const tiles=new Map(),tree=new T.ConeGeometry(1,1,7),boulder=new T.DodecahedronGeometry(1),house=new T.BoxGeometry();
- const mat=new T.MeshStandardMaterial({roughness:.89});
+ const tiles=new Map(),forest=ecology(scene),clock={value:0};
  const lake=new T.Mesh(new T.PlaneGeometry(94000,94000),new T.MeshPhongMaterial({color:0x196580,shininess:60}));
+ lake.material.onBeforeCompile=shader=>{
+  shader.uniforms.time=clock;
+  shader.vertexShader="varying vec2 waterCoord;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+    "#include <begin_vertex>\nwaterCoord=(modelMatrix*vec4(position,1.)).xz;");
+  shader.fragmentShader="uniform float time; varying vec2 waterCoord;\n"+shader.fragmentShader.replace("#include <normal_fragment_maps>",`
+    #include <normal_fragment_maps>
+    float ripple=sin(waterCoord.y*.6+time*2.+sin(waterCoord.x*.23))+sin(dot(waterCoord,vec2(.7,.92))+time*3.);
+    normal=normalize(normal+vec3(.035*ripple,.043*sin(waterCoord.x*.41+time),0.));
+  `);
+ };
  lake.rotation.x=-Math.PI/2;scene.add(lake);
  function tile(u,v,size){
-  const n=16,cell=size/n,p=[],colors=[],index=[],props=[[],[],[]],tint=new T.Color();
+  const n=size>512?10:16,cell=size/n,p=[],colors=[],index=[],tint=new T.Color();
   function vertex(x,z,h){
    const [a,b,k]=district(x,z),line=regions[a][3]*(1-k)+regions[b][3]*k;
-   const slope=Math.hypot(height(x+cell,z)-h,height(x,z+cell)-h)/cell;
+   const slope=Math.hypot(height(x+8,z)-h,height(x,z+8)-h)/8;
    const ice=clamp((h-line)/160+.45+random(x,z)*.3-slope*.53);
    tint.copy(hues[a]).lerp(hues[b],k).lerp(rock,clamp(slope-.34)*.86).lerp(snow,ice);
    tint.multiplyScalar(.74+.19*random(x,z)+.07*Math.cos(h*.22));
    p.push(x-u,h,z-v);colors.push(...tint.toArray());
-   if(size>512||h<=2)return;
-   const r=random(x+2,z+3);
-   if(Math.abs(x)<=32&&Math.abs(x)>=8&&Math.abs(z)<=32&&r>.48)props[1].push([x-u,h,z-v,r*2.3,0x675f58]);
-   else if(ice<.25&&slope<.71&&r<regions[a][4]*.61){
-    if(a===18&&r<.05)props[2].push([x-u,h,z-v,6,0x906b49]);
-    else props[0].push([x-u,h,z-v,7+9*r,0x204c3a]);
-   }else if(r>.93&&Math.hypot(x,z)>6)props[1].push([x-u,h,z-v,.35+r*cell*.124,0x716f6b]);
   }
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
    const x=u+i*cell,z=v+j*cell,l=j*(n+1)+i;
@@ -58,26 +61,28 @@ export function landscape(scene){
   for(const [start,step] of [[0,1],[n*(n+1),1],[0,n+1],[n,n+1]]){
    for(let j=0;j<=n;j++){
     const a=start+j*step,b=p.length/3;
-    p.push(p[a*3],p[a*3+1]-cell*4,p[a*3+2]);colors.push(...colors.slice(a*3,a*3+3));
-    if(j)index.push(a-step,b-1,a,a,b-1,b);
+    // Skirts must not contribute side-facing normals to the top surface.
+    p.push(p[a*3],p[a*3+1],p[a*3+2],p[a*3],p[a*3+1]-cell*4,p[a*3+2]);
+    colors.push(...colors.slice(a*3,a*3+3),...colors.slice(a*3,a*3+3));
+    if(j)index.push(b-2,b-1,b,b,b-1,b+1);
    }
   }
   const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));
   g.setAttribute("color",new T.Float32BufferAttribute(colors,3));g.setIndex(index);g.computeVertexNormals();
+  // Use the same world-space differential on both sides of each seam.
+  const normal=new T.Vector3();
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+   if(i&&j&&i<n&&j<n)continue;
+   const x=u+i*cell,z=v+j*cell;
+   normal.set(height(x-8,z)-height(x+8,z),16,height(x,z-8)-height(x,z+8)).normalize();
+   g.attributes.normal.setXYZ(j*(n+1)+i,normal.x,normal.y,normal.z);
+  }
   const mesh=new T.Mesh(g,surface);mesh.position.set(u,0,v);
-  props.forEach((list,i)=>{
-   if(!list.length)return;
-   const instance=new T.InstancedMesh([tree,boulder,house][i],mat,list.length),m=new T.Matrix4();
-   list.forEach(([x,h,z,r,color],j)=>{
-    const width=i===0?r*.23:r;
-    m.makeScale(width,r,width).setPosition(x,h+(i===1?0:r*.34),z);
-    instance.setMatrixAt(j,m);instance.setColorAt(j,tint.setHex(color).multiplyScalar(.64+random(h,r)));
-   });mesh.add(instance);
-  });
   scene.add(mesh);return mesh;
  }
  let last="";
  function refresh(s){
+  clock.value=s.elapsed;forest(s);
   shadow.visible=s.grounded;
   if(s.grounded){
     shadow.position.set(s.x,ground(s.x,s.z)+.035,s.z);
@@ -90,7 +95,7 @@ export function landscape(scene){
   last=token;const alive=new Set();
   function visit(x,z,size){
    const d=Math.max(Math.abs(x+size*.5-s.x),Math.abs(z+size*.5-s.z));
-   if(d>34000+size)return;
+   if(d>28500+size)return;
    if(size>128&&d<size*1.36){
     const h=size/2;visit(x,z,h);visit(x+h,z,h);visit(x,z+h,h);visit(x+h,z+h,h);return;
    }
@@ -115,7 +120,8 @@ export function particles(scene){
  fragmentShader:`varying float alpha;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.88,.94,1.,alpha*(1.-smoothstep(.08,.5,r)));}`});
  const mesh=new T.Points(g,material);mesh.frustumCulled=false;scene.add(mesh);
  const tip=new T.Vector3();let prev=0;
- return (s,rig,dt)=>{
+ return (s,rig,dt,reduced)=>{
+  mesh.visible=!reduced;if(reduced){points.length=0;return}
   if(s.elapsed<prev)points.length=0;prev=s.elapsed;
   const emit=(x,y,z,r,t,a)=>points.push({x,y,z,r,t,life:t,a,wind:s.wind});
   if(s.throttle>.02)for(const sign of [-1,1]){
@@ -127,7 +133,15 @@ export function particles(scene){
   }
   const [id]=district(s.x,s.z);
   if(s.y>regions[id][3]&&s.y<6200)for(let i=0;i<dt*140;i++)emit(s.x+Math.random()*26-13,s.y+Math.random()*9-3,s.z+Math.random()*24-12,.035,1,.85);
-  if(s.grounded&&s.speed>2||!s.grounded&&s.glide<6)emit(s.x,ground(s.x,s.z)+.15,s.z,.24,.55,.74);
+  if(s.grounded&&s.speed>2||!s.grounded&&s.glide<6||s.impact>.28){
+   const y=ground(s.x,s.z);
+   for(let i=0;i<(s.grounded?1:7);i++)emit(s.x+Math.random()-.5,y+.15+Math.random()*.26,s.z+Math.random()-.5,y===0?.47:.24,.55,.74);
+  }
+  if(!s.grounded&&s.airspeed>65&&Math.abs(s.bank)>.65&&s.mode==="wingsuit"){
+   for(const arm of rig.arms){
+    arm.localToWorld(tip.set(0,.58,0));emit(tip.x,tip.y,tip.z,.14,.43,.36);
+   }
+  }
   if(points.length>n)points.splice(0,points.length-n);
   let j=0;
   for(const p of points){

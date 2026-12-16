@@ -1,3 +1,4 @@
+import {flightGear} from "./gear.js";
 import {suitFabric} from "./suit-fabric.js";
 import {suitActive} from "./wingsuit.js";
 import kit from "./flight-kit.json" with {type:"json"};
@@ -74,6 +75,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     nozzle.position.set(sign*.237,.212,.294);
     rider.add(nozzle);return nozzle;
   });
+  const gear=flightGear(rider,arms,legs);
   const foils=[-1,1].map(sign=>{
     const pivot=new THREE.Group();pivot.position.set(.17*sign,.61,.36);rider.add(pivot);
     const profile=new THREE.Shape();
@@ -172,15 +174,13 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     const flying=suitActive(state);
     const reach=state.inflation??1;
     rig.visible=wing.visible=reach>0;
-    for(const jet of jets){
-      jet.visible=powered;jet.scale.y=(state.burst>0?1.8:.88)+.17*Math.sin(state.elapsed*43+jet.position.x*7);
-    }
+    gear(state,jets);
     wing.material.color.set(state.serial%2?"#b6ffff":"#ffffff");
     root.position.set(state.x,state.y,state.z);
     root.rotation.set(0,-state.yaw,state.bank,"YXZ");
     const drift=Math.sin(state.elapsed*5);
     pose(rider,flying?state.pitch-Math.PI/2:free?-1.16+.16*state.pitch+.05*drift:powered?state.pitch:opening?-.88*(1-reach):-state.pitch*.53,-state.sway*.44+.08*(state.rightBrake-state.leftBrake),flying?0:-state.sway);
-    rider.position.y=-.11*state.canopyCollapse;
+    rider.position.y=-.11*state.canopyCollapse-.06*(state.impact||0);
     rider.updateMatrix();
     wing.material.emissiveIntensity=.21+.16*state.pressure;
     for(const [i,leg] of legs.entries()){
@@ -225,7 +225,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
       const sign=i?1:-1;
       const spread=flying&&!free?1:powered?.46:0;
       foil.rotation.z+=(-sign*(1-spread)*1.12-foil.rotation.z)*blend;
-      foil.rotation.x=.18*state.bank*sign;
+      foil.rotation.x=.18*state.bank*sign+.12*Math.sin(state.elapsed*3)*state.sway;
       foil.scale.x=sign*(.56+.44*spread);
       if(!state.grounded)return;
       const swing=sign*stride*run;
@@ -234,7 +234,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
       arms[i].rotation.set(-swing*.75+.18*run,0,-sign*(3.01-.13*run),"XYZ");
     });
     if(state.grounded){
-      rider.rotation.set(-.24*run+.013*Math.sin(state.elapsed*2),.13*stride*run,.026*run*stride);
+      rider.rotation.set(-.22*run+.013*Math.sin(state.elapsed*2),.13*stride*run,.026*run*stride);
       rider.position.y=.058*run*Math.cos(state.phase*2);
     }
     fabricPose(state,flying);

@@ -1,5 +1,7 @@
+import kit from "./flight-kit.json" with {type:"json"};
+import {weather} from "./ecology.js";
 import {air as windAt,ground,height as terrainHeight,regions,district} from "./wilderness.js";
-import {spawn,step} from "./traverse.js";
+import {spawn,step,airStart} from "./traverse.js";
 import {landscape,particles} from "./landscape.js";
 import {slipstream} from "./slipstream.js";
 import {suitActive} from "./wingsuit.js";
@@ -107,16 +109,16 @@ export function startParasail(){
   const timing={};
   let mark=performance.now();
   function sample(name){const now=performance.now();timing[name]=+(now-mark).toFixed(3);mark=now}
-  const terrain=landscape(scene),puffs=particles(scene);
-  const layers=Array.from({length:245},(_,i)=>({wrap:true,x:(hash(i,8)-.5)*22000,
+  const climate=weather(scene),terrain=landscape(scene),puffs=particles(scene);
+  const layers=Array.from({length:154},(_,i)=>({wrap:true,x:(hash(i,8)-.5)*22000,
     z:(hash(i,35)-.5)*22000,y:920+hash(i,19)*2200+(i%5===0?2950:0)}));
   const clouds=createCloudComboVisualKit(scene,layers,()=>null,windAt);
-  const sun={value:0};
+  const tint=new THREE.Color(),sun={value:0};
   const sky=new THREE.Mesh(new THREE.SphereGeometry(42000,32,16),new THREE.ShaderMaterial({
-    uniforms:{sun},side:THREE.BackSide,depthWrite:false,
+    uniforms:{sun,cloudShade:{value:0}},side:THREE.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform float sun; varying vec3 ray;
+    fragmentShader:`uniform float sun; uniform float cloudShade; varying vec3 ray;
     void main(){
       vec3 d=normalize(ray);
       float light=max(0.,dot(d,normalize(vec3(-.5,sun,-.8660254))));
@@ -124,7 +126,7 @@ export function startParasail(){
       float glow=pow(max(0.,1.-abs(d.y-.025)),10.)*(1.-smoothstep(.26,1.2,sun));
       c=mix(c,vec3(1.,.80,.61),glow*(.18+.44*pow(light,3.)));
       c+=vec3(.42,.21,.075)*pow(light,30.)+vec3(.44,.46,.42)*smoothstep(.9994,.99985,light);
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(mix(c,vec3(.22,.31,.39),cloudShade*.74),1.);
     }`
   }));
   sky.renderOrder=1;scene.add(sky);
@@ -134,19 +136,24 @@ export function startParasail(){
   let flight=spawn(),paused=false,disposed=false,frame=0,last=performance.now(),acc=0;
   let yawView=0,viewDistance=4,orbit=0,vertical=0,helmet=false;
   const started=true,input=controls(()=>!paused);
+  let weatherMode=0;
   const look=new THREE.Vector3();
   function draw(dt){
-    const [area]=district(flight.x,flight.z);
+    const [area,nextArea,mix]=district(flight.x,flight.z);
     const reduced=prefs.reduced,mist=area===14||area===19;
+    const storm=climate(flight,reduced,weatherMode);
     const daylight=.5+.5*Math.cos(flight.elapsed/290);
     sun.value=.14+daylight*.62;
-    scene.fog.density=mist?.00024:.000077;
-    scene.fog.color.set(mist?"#9baaba":"#c9dce7");
+    const haze=id=>id===14||id===19?.000145:.000072;
+    scene.fog.density=haze(area)*(1-mix)+haze(nextArea)*mix+storm*.00012;
+    const skyTone=id=>[3,5,7,12,17].includes(id)?0xefd6b0:[14,19].includes(id)?0x9baaba:0xc9dce7;
+    scene.fog.color.set(skyTone(area)).lerp(tint.set(skyTone(nextArea)),mix);
+    sky.material.uniforms.cloudShade.value=storm;
     light.position.set(-.5,sun.value,-.866);
-    light.intensity=1.4+daylight*1.2;
+    light.intensity=(1.4+daylight*1.2)*(1-.55*storm);
     terrain(flight);
     canopy.update(flight);wake(flight,canopy,reduced);
-    puffs(flight,canopy,dt);
+    puffs(flight,canopy,dt,reduced);
     const aim=flight.yaw+orbit-(reduced?0:flight.bank*.14);
     yawView=dt&&prefs.look&&!prefs.reduced?yawView+(aim-yawView)*(1-Math.exp(-7*dt)):aim;
     const suit=suitActive(flight),near=prefs.reduced?0:flight.near;
@@ -165,7 +172,7 @@ export function startParasail(){
     const up=(.38+viewDistance*Math.sin(elevation))*(1-reach)+(4+viewDistance*.22)*reach;
     camera.position.set(flight.x-sin*back,flight.y+up,flight.z+cos*back);
     camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+1.2);
-    const center=(started?.84:.69)+.32*tilt+3.05*reach-(portrait?viewDistance*.28:0);
+    const center=(flight.grounded?.38:.72)+.32*tilt+3.05*reach-(portrait?viewDistance*.28:0);
     look.set(flight.x+cos*offset,flight.y+center,flight.z+sin*offset);
     camera.lookAt(look);
     if(started&&!prefs.reduced)camera.rotateZ(flight.bank*.115*(1-reach));
@@ -175,13 +182,17 @@ export function startParasail(){
       camera.rotation.set(tilt-vertical,-yawView,-flight.bank*.24,"YXZ");
     }
     if(!reduced){
-      const kick=flight.throttle*.006+Math.min(1,flight.airspeed/150)*.003;
-      camera.rotateX(Math.sin(flight.elapsed*47)*kick+(flight.grounded?.003*flight.speed*Math.sin(flight.phase*2):0));
+      const amp=flight.kick/.18,impulse=amp*amp*Math.cos((.18-flight.kick)*61);
+      camera.translateZ(.27*impulse);
+      camera.rotateZ(.021*impulse);
+      camera.rotateX(-.044*impulse);
+      const kick=flight.throttle*.0015+Math.min(1,flight.airspeed/150)*.001;
+      camera.rotateX(Math.sin(flight.elapsed*47)*kick+(flight.grounded?.00065*flight.speed*Math.sin(flight.phase*2):0));
     }
     sky.position.copy(camera.position);
     const speedBlend=THREE.MathUtils.smoothstep(Math.hypot(flight.horizontalSpeed,flight.vy),29,137);
     const targetFov=67+(started&&!prefs.reduced?16*speedBlend+9*near+
-      (flight.burst>0?6:0)+4*Math.min(1,flight.recoveryLift/.5):0);
+      (flight.throttle*4)+4*Math.min(1,flight.recoveryLift/.5):0);
     camera.fov+=dt?(targetFov-camera.fov)*(1-Math.exp(-4*dt)):targetFov-camera.fov;
     camera.updateProjectionMatrix();
     for(const zone of layers){
@@ -192,7 +203,7 @@ export function startParasail(){
     clouds.update(flight.elapsed,reduced,mist);
     ribbons.update(flight,()=>true,reduced);
     renderer.render(scene,camera);
-    $("hint").hidden=paused||!flight.grounded||flight.speed!==0;
+    $("hint").hidden=paused||flight.water||!flight.grounded||flight.speed!==0;
     const label=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
     label("up",flight.grounded?"Run":"Pull");label("dive",flight.grounded?"Jump":"Dive");
     label("cut",flight.grounded?"View":flight.inflation?"Cut":"Chute");
@@ -208,7 +219,26 @@ export function startParasail(){
     $("touch").style.visibility=paused?"hidden":"visible";
     audio.active(!paused,prefs);if(!paused)canvas.focus();
   }
-  function restart(){flight=spawn();orbit=vertical=yawView=0;viewDistance=4;helmet=false;pause(false)}
+  const choose=(key,labels)=>labels.forEach((label,i)=>$(key).add(new Option(label,i)));
+  choose("pilot",kit.pilots.map(p=>p.name));
+  choose("wing",kit.wings.filter((_,i)=>i%5===0).map(p=>p.name.slice(0,-1)));
+  choose("trim",["Amber","Coral","Gold","Lagoon","Lemon"]);
+  for(const id of ["pilot","wing","trim"])$(id).onchange=()=>{
+    const trim=Number($("trim").value);
+    const rig=createCanopyRider(5*Number($("pilot").value)+trim,5*Number($("wing").value)+trim,flight.serial);
+    canopy.dispose();canopy=rig;scene.add(canopy.root);
+  };
+  $("weather").onclick=()=>{
+   weatherMode=(weatherMode+1)%3;$("weather").textContent=["Weather: Auto","Clear","Storm"][weatherMode];
+  };
+  $("paraglider").onclick=()=>{
+    const glider=airStart(Number($("region").value));
+    Object.assign(glider,{mode:"glide",inflation:1,vz:glider.wind.z-20,vy:-3,airspeed:20});
+    restart(glider);
+  };
+  regions.forEach(([label],i)=>$("region").add(new Option(label,i)));
+  $("airdrop").onclick=()=>restart(airStart(Number($("region").value)));
+  function restart(body){flight=body?.mode?body:spawn();orbit=vertical=yawView=0;viewDistance=4;helmet=false;pause(false)}
   on(window,"keydown",e=>{
     if(e.repeat)return;
     if(e.code==="Escape")pause(!paused);
@@ -245,6 +275,6 @@ export function startParasail(){
   draw(0);$("boot").hidden=true;requestAnimationFrame(loop);
   return {getState:()=>({mode:"parasailing",paused,flight:{...flight,wind:{...flight.wind}},
     terrain:{sampleHeight:ground(flight.x,flight.z),region:regions[district(flight.x,flight.z)[0]][0]},
-    atmosphere:{drawDistance:camera.far},render:{frame,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
+    atmosphere:{drawDistance:camera.far},render:{frame,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
     dispose(){disposed=true;listeners.abort();input.dispose();audio.dispose();renderer.dispose()}};
 }

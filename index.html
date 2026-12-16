@@ -6,9 +6,9 @@
 #game{display:block;width:100vw;height:100dvh;outline:none}
 #boot,#hint,#menu{position:fixed;bottom:9%;left:50%;transform:translateX(-50%);text-align:center}
 #hint{bottom:3%;font-weight:500;text-shadow:0 1px 6px #000;letter-spacing:.05em;white-space:nowrap;background:#091b2b77;border-radius:30px;padding:10px 20px;pointer-events:none}
-kbd,button{border:1px solid #ffffff60;background:#102232a8;color:white;border-radius:10px;padding:9px 15px;font:inherit}
+kbd,button,select{border:1px solid #ffffff60;background:#102232a8;color:white;border-radius:10px;padding:9px 15px;font:inherit}
 kbd{padding:2px 8px;margin:0 4px}button{cursor:pointer;touch-action:none}button:hover,.active{background:#247281}
-#menu{width:min(90vw,420px);bottom:50%;transform:translate(-50%,50%);background:#0c1b27ed;padding:24px;border-radius:18px;line-height:1.8}
+#menu{max-height:94dvh;overflow:auto;touch-action:pan-y;width:min(90vw,420px);bottom:50%;transform:translate(-50%,50%);background:#0c1b27ed;padding:24px;border-radius:18px;line-height:1.8}
 #menu button{margin:4px}h1{margin:0;font-size:26px}
 #touch,.mobile{display:none}
 @media(pointer:coarse),(max-width:700px){#touch{display:flex;position:fixed;bottom:4%;left:2%;right:2%;justify-content:space-between}#touch div{max-width:47%;display:grid;grid-template-columns:1fr 1fr;gap:5px}#touch button{padding:11px 9px}.desktop{display:none}.mobile{display:inline}#hint{bottom:31%}}
@@ -20,5 +20,8 @@ kbd{padding:2px 8px;margin:0 4px}button{cursor:pointer;touch-action:none}button:
 <div><button id="cut">Chute</button><button data-control="jet">Jet</button><button data-control="boost" id="dive">Jump</button><button id="settings">Pause</button></div></div>
 <section id="menu" hidden><h1>The Open Above</h1>
 <p>W / S · Run and reverse, pull up and dive<br>A / D · Turn or bank<br>Space · Jump or tuck &nbsp; Shift · Sprint or flare<br>J · Jet &nbsp; C · Canopy &nbsp; V · Camera<br>Drag to look around · R to return to summit</p>
+<div><select id="region" aria-label="Region"></select> <button id="airdrop">Air start</button></div>
+<div><select aria-label="Pilot" id="pilot"></select> <select aria-label="Canopy" id="wing"></select> <select aria-label="Trim" id="trim"></select></div>
+<button id="paraglider">Paraglider</button><button id="weather">Weather</button>
 <button id="mute">Mute</button><button id="motion">Reduce motion</button><br><button id="return">Return to summit</button><button id="resume">Resume</button></section>
 <script type="module" src="./src/main.js"></script></body></html>

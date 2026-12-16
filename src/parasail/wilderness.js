@@ -1,5 +1,5 @@
 import {prepareHeightfield} from "nexusengine/domains/physics/surfaces";
-import {windAt} from "./parasail-flight-sim.js";
+import {windAt,riverX} from "./parasail-flight-sim.js";
 const {sin,cos,abs,floor}=Math;
 export const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
 const smooth=n=>clamp(n)**2*(3-2*clamp(n));
@@ -34,6 +34,10 @@ export function district(x,z){
 function relief(i,r,x,z){
  const [,amp,base]=regions[i];
  if([3,12,15,17].includes(i))r=.17*r+.83*smooth((r-.39)*5);
+ if(i===6||i===16)r*=.68+.32*cos(x/640+sin(z/1850));
+ if(i===4)r=clamp(r+.18*cos(x/415)*sin(z/715));
+ if(i===11||i===19)r=Math.pow(r,1.42);
+ if(i===13||i===18)r=.8*r+.11*(1+sin(z/670+x/820));
  if(i===7)r=.5+.33*sin(z/93+2*sin(x/367))+.15*cos(x/260);
  if(i===5)r-=.5*smooth((r-.76)*6);
  return base+amp*r;
@@ -49,7 +53,11 @@ export function height(x,z){
  const d=Math.hypot(x,z);
  const shelf=3640-.095*abs(x)-.035*z+.12*sin(x*.5)*cos(z*.36);
  const fall=Math.max(0,-z-32);
- return Math.fround(h+(shelf-h)*(1-smooth((d-48)/2000))*(1-smooth(Math.abs(x)/730))*Math.exp(-fall/310));
+ // Glass River cuts into the eastern side of the starting valley.
+ const bank=smooth((abs(x-riverX(z))-90)/365);
+ const reach=smooth((-z-1100)/1400)*smooth((z+14500)/1700);
+ const valley=h+(-35-h)*reach*(1-bank);
+ return Math.fround(valley+(shelf-valley)*(1-smooth((d-48)/2000))*(1-smooth(Math.abs(x)/730))*Math.exp(-fall/310));
 }
 export function air(x,y,z,t){
  const w=windAt(x,y,z,t,height),[a,b,f]=district(x,z);
