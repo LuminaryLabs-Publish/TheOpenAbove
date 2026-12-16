@@ -52,10 +52,38 @@ p{color:#d6e4eb;line-height:1.5;font-size:15px}
 }
 @media(max-height:480px){.mark{display:none}h1{font-size:13vh;margin-bottom:5vh}#home nav{margin-top:4px}}
 body.reduced *{animation:none!important;transition:none!important}
+/* Flight-path typography and square controls */
+button,select,.panel{border-radius:0!important}
+#home{isolation:isolate}
+#arc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+#arc path{fill:none;stroke:#ceeeff80;vector-effect:non-scaling-stroke}
+#arc .trace{stroke:#ffb45d;stroke-width:2;stroke-dasharray:100 1400;animation:trace 7s linear infinite}
+@keyframes trace{to{stroke-dashoffset:-1500}}
+h1,h2,#loss strong{font-family:Arial,system-ui,sans-serif;font-weight:950;font-style:italic;text-transform:uppercase;letter-spacing:-.065em}
+h1{font-size:min(7.2vw,13vh);line-height:.85;transform:rotate(-4deg);margin-bottom:.85em}
+h1 em{font-weight:950;color:#ffb45d;margin-left:.4em}
+#play,.panel button.primary,#retry{background:#ffb45d;color:#0a1b28;clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+#play,nav button,.panel button,#loss button{text-transform:uppercase;letter-spacing:.13em;font-weight:800}
+#play:focus-visible,#retry:focus-visible,.primary:focus-visible{box-shadow:inset 0 0 0 3px white}
+#play:hover,#retry:hover,.primary:hover{background:#ffe0af}
+.panel{background:#081d2af5;border:0;border-top:3px solid #ffb45d}
+.panel h2{letter-spacing:-.04em}
+#loss{position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#03090e;animation:blackout 1s both}
+#loss strong{font-size:min(17vw,16vh);line-height:1;margin-bottom:18px}
+#loss button{min-height:52px;border-bottom:1px solid #ffffff55}
+#loss small{letter-spacing:.17em;color:#b3c4d2}
+@keyframes blackout{0%,16%{opacity:0}100%{opacity:1}}
+@media(max-aspect-ratio:9/10){h1{font-size:min(15vw,9vh);margin-bottom:auto}}
+@media(max-height:480px){h1{font-size:12vh;margin-bottom:5vh}}
 </style></head><body>
 <canvas id="game" tabindex="-1" aria-label="The Open Above. Escape for the pause menu."></canvas>
 <div id="boot"><span id="bootMessage">The Open Above</span><button id="bootRetry" hidden>Retry</button></div>
 <main id="home" hidden>
+<svg id="arc" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
+<path d="M-20 540 Q320 502 535 280 T1040 36"/>
+<path d="M-20 557 Q320 510 535 280 T1040 17"/>
+<path class="trace" d="M-20 540 Q320 502 535 280 T1040 36"/>
+</svg>
 <svg class="mark" viewBox="0 0 96 34" aria-hidden="true"><circle cx="58" cy="10" r="9" fill="#ffca89"/><path d="M1 31 20 19 28 23 44 6 66 29 76 20 95 31 M30 31 44 16 51 23" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
 <h1>The Open <em>Above</em></h1>
 <button id="play"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path fill="currentColor" d="M1 1Q1 0 3 1L13 7Q14 8 13 9L3 15Q1 16 1 15Z"/></svg>Play</button>
@@ -66,12 +94,14 @@ body.reduced *{animation:none!important;transition:none!important}
 <div id="touch" hidden><div><button data-control="left" aria-label="Bank left">←</button><button data-control="right" aria-label="Bank right">→</button><button data-control="up" id="up">Pull</button><button data-control="down" aria-label="Pitch down">↓</button></div>
 <div><button id="cut">Chute</button><button data-control="brake" id="brake">Flare</button><button data-control="tuck" id="dive">Dive</button><button id="settings">Pause</button></div></div>
 <button id="launchPause" hidden style="position:fixed;right:16px;top:14px;background:#10263799;border-radius:16px;padding:0 15px">Pause</button>
+<section id="loss" hidden aria-label="Impact"><strong>Impact</strong>
+<button id="retry">Fly Again</button><button id="exit">Main Menu</button><small class="desktop">R / RETRY</small></section>
 <div id="sheet" hidden>
 <section class="panel" id="menu" hidden><h2>Paused</h2>
 <button class="primary" id="resume">Resume</button><div class="pair"><button id="pauseHelp">Help</button><button id="pauseOptions">Settings</button></div>
 <button id="return">Return to summit</button></section>
 <section class="panel" id="guide" hidden><h2>How to fly</h2>
-<p>Play starts the run and jump. Once the suit opens, dive to build speed, then pull up to climb.</p>
+<p>Play starts the run and jump. Once the suit opens, dive to build speed, then pull up to climb. Hard impacts end the flight. Deploy early for a soft landing.</p>
 <dl><div><dt>W / S</dt><dd>Dive / pull up</dd></div><div><dt>A / D</dt><dd>Bank left / right</dd></div><div><dt>Space</dt><dd>Tuck / fold canopy</dd></div><div><dt>Shift</dt><dd>Flare</dd></div><div><dt>C</dt><dd>Deploy / cut canopy</dd></div><div><dt>V / drag</dt><dd>Switch view / look</dd></div><div><dt>R / Esc</dt><dd>Restart / pause</dd></div></dl>
 <p>On touchscreens, hold the arrows to steer. Tap Chute to deploy and Cut to return to the suit.</p>
 <button class="primary" id="guideBack">Back</button></section>

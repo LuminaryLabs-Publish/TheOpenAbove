@@ -234,7 +234,7 @@ assert.ok(gust.vx-still.vx>2.5 && gust.vx-still.vx<5);
    clearance=Math.min(clearance,pilot.glide);
   }
   if(!direction){
-   assert.ok(pilot.grounded&&pilot.impact>0);
+   assert.ok(pilot.grounded&&pilot.impact>0&&pilot.crash);
   }else{
    assert.ok(!pilot.grounded&&pilot.airspeed>60&&pilot.z< -1500);
    assert.ok(peak>.4&&clearance>50,"adjacent rock should trigger proximity above the floor");
@@ -268,4 +268,12 @@ assert.ok(gust.vx-still.vx>2.5 && gust.vx-still.vx<5);
  assert.ok(exit.yaw===0&&exit.drive===0&&clean.p.carry>wrong.p.carry);
  ride(clean.p,w,1,1,1/120,false);
  assert.equal(clean.p.carry+clean.p.flow,0);
+}
+
+// Water entry distinguishes a controlled descent, a skim and a fatal impact.
+for(const [forward,vertical,crash] of [[12,-4,false],[42,-4,false],[95,-4,true],[12,-34,true]]){
+ const body=airStart(4);
+ Object.assign(body,{y:1.045,vy:vertical,vz:-forward,vx:0});
+ step(body,{turn:0,lift:0});
+ assert.equal(body.crash,crash);
 }

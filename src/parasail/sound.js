@@ -55,5 +55,10 @@ export function flightSound(){
     set(p.vario*(f.vy>.4&&f.elapsed%.75<.14?.065:0),channels.vario.gain,.016);
     set(p.music*(.015+.009*Math.sin(.36*f.elapsed)),channels.music.gain);
   }
-  return {active,update,get state(){return available?ctx?.state??"idle":"unavailable"},dispose(){closed=true;ctx?.close()}};
+  function impact(){
+    if(ctx?.state==="running"&&filter){
+      set(105,filter.frequency,.035);set(0,master.gain,.15);
+    }
+  }
+  return {active,update,impact,get state(){return available?ctx?.state??"idle":"unavailable"},dispose(){closed=true;ctx?.close()}};
 }

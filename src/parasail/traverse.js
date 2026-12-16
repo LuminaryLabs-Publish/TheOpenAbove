@@ -3,7 +3,7 @@ import {contact} from "./habitat.js";
 import {air,ground,clamp} from "./wilderness.js";
 const {sin,cos,hypot,atan2}=Math;
 export function spawn(){
- return {flow:0,lean:0,carry:0,yaw:0,bank:0,pitch:0,course:0,elapsed:0,serial:0,pressure:0,glide:1.04,
+ return {crash:false,flow:0,lean:0,carry:0,yaw:0,bank:0,pitch:0,course:0,elapsed:0,serial:0,pressure:0,glide:1.04,
   leftBrake:0,rightBrake:0,sway:0,swayRate:0,canopyCollapse:0,recoveryLift:0,water:false,
   x:0,z:-16,y:ground(0,-16)+1.04,vx:0,vy:0,vz:0,mode:"ground",inflation:0,
   wind:air(0,3641,0,0),airspeed:0,horizontalSpeed:0,verticalRate:0,near:0,phase:0,
@@ -103,6 +103,12 @@ export function step(s,c,d=1/120){
   // Glancing strikes retain tangential speed. Push out along the contact normal.
   const nx=s.x-obj.x,nz=s.z-obj.z,len=hypot(nx,nz)||1;
   const inward=Math.min(0,(nx*s.vx+nz*s.vz)/len);
+  // Only the closing component counts for a glancing hit.
+  const closing=obj.kind==="cable"?hypot(s.vy,s.vz):Math.max(-inward,
+   s.y>=obj.y+obj.h-.5?-s.vy:0);
+  if(closing>(obj.kind==="tree"?26:19)){
+   s.crash=true;s.impact=.45;return;
+  }
   s.vx-=1.23*inward*nx/len;s.vz-=1.23*inward*nz/len;
   if(!s.impact){s.kick=.18;s.impact=.45;s.vx*=.78;s.vz*=.78}
   if(s.y>=obj.y+obj.h-.3)s.vy=Math.max(3,-s.vy*.2);
@@ -126,12 +132,21 @@ export function step(s,c,d=1/120){
  }
  const proximity=clamp(1-clearance/58)*clamp(v/55);
  s.near+=(proximity-s.near)*(1-Math.exp(-16*d));
- if(s.glide<1.04&&floor===0&&s.horizontalSpeed>32&&s.vy>-12){
+ if(s.glide<1.04&&floor===0&&s.horizontalSpeed>32&&s.horizontalSpeed<65&&s.vy>-12){
   // Shallow contact planes over water. Steep approaches enter the water.
   s.y=s.glide=1.04;s.vy=Math.max(.1,s.vy);s.vx*=1-.28*d;s.vz*=1-.28*d;
  }else if(s.glide<1.04){
-  const hard=Math.abs(s.vy)>12||s.horizontalSpeed>32;
+  const gx=(ground(s.x+1,s.z)-ground(s.x-1,s.z))*.5;
+  const gz=(ground(s.x,s.z+1)-ground(s.x,s.z-1))*.5;
+  const normal=hypot(gx,1,gz);
+  const closing=(s.vx*gx+s.vz*gz-s.vy)/normal;
+  if(floor>0&&normal>1.2&&closing<14&&s.horizontalSpeed>32){
+   const push=Math.max(0,closing+3)/normal;
+   s.vx-=gx*push;s.vy+=push;s.vz-=gz*push;
+   s.y=floor+1.08;s.glide=1.08;return;
+  }
+  const hard=closing>14||s.vy< -14||s.horizontalSpeed>(floor===0?64:32);
   const landed=spawn();
-  Object.assign(s,landed,{x:s.x,z:s.z,y:floor===0?.19:floor+1.04,water:floor===0,yaw:s.yaw,elapsed:s.elapsed,kick:hard?.18:0,impact:hard?.45:0,wind:w,held:c.collapse,serial:s.serial});
+  Object.assign(s,landed,{crash:hard,x:s.x,z:s.z,y:floor===0?.19:floor+1.04,water:floor===0,yaw:s.yaw,elapsed:s.elapsed,kick:hard?.18:0,impact:hard?.45:0,wind:w,held:c.collapse,serial:s.serial});
  }
 }
