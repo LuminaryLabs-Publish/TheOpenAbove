@@ -217,3 +217,55 @@ assert.ok(gust.vx-still.vx>2.5 && gust.vx-still.vx<5);
  assert.deepEqual(body,snapshot);
  rig.dispose();
 }
+
+// Same six-second dive. A straight line hits the central spur, both exits are flyable.
+{
+ const approach=spawn();
+ while(!readyToFly(approach)&&approach.elapsed<8)step(approach,launchInput(approach));
+ for(let i=0;i<1560;i++)step(approach,{turn:0,lift:i<720?-1:0});
+ assert.ok(!approach.grounded&&approach.airspeed>70);
+ for(const direction of [-1,0,1]){
+  const pilot={...approach};
+  let peak=0,clearance=Infinity;
+  for(let n=0;n<840&&!pilot.grounded;n++){
+   const turn=n<30?direction:n>=160&&n<190?-direction:0;
+   step(pilot,{turn,lift:0});
+   peak=Math.max(peak,pilot.near);
+   clearance=Math.min(clearance,pilot.glide);
+  }
+  if(!direction){
+   assert.ok(pilot.grounded&&pilot.impact>0);
+  }else{
+   assert.ok(!pilot.grounded&&pilot.airspeed>60&&pilot.z< -1500);
+   assert.ok(peak>.4&&clearance>50,"adjacent rock should trigger proximity above the floor");
+   assert.ok(direction*(pilot.x-65)>35);
+  }
+ }
+}
+
+// Obstruction and current riding are independent of the renderer.
+{
+ const {deflect,ride}=await import("../src/parasail/current.js");
+ const sample=(wall,t=0)=>deflect({x:0,y:0,z:-15},0,0,0,t,wall);
+ const left=sample(x=>x< -50?200:-200),right=sample(x=>x>50?200:-200);
+ assert.ok(left.x>0&&right.x<0);
+ assert.ok(sample(x=>Math.abs(x)>50?200:-200).speed>left.speed);
+ assert.ok(sample((x,z)=>z< -50?200:-200).y>0);
+ const wake=(x,z)=>z>50?200:-200;
+ assert.ok(sample(wake,1).y*sample(wake,3).y<0);
+ const w={x:12,z:-16,y:7,speed:20,strength:1,rotor:.5};
+ function pass(yaw,turn){
+  const p={yaw,flow:0,airspeed:85,carry:0};
+  let force;
+  for(let i=0;i<120;i++)force=ride(p,w,turn,1,1/120,true);
+  return {p,force};
+ }
+ const clean=pass(0,1),wrong=pass(0,-1),against=pass(Math.PI,0);
+ assert.ok(clean.force.drive>wrong.force.drive&&wrong.force.drive>0&&against.force.drive<0);
+ assert.ok(clean.force.yaw>0&&wrong.force.yaw===0&&clean.force.rise>0);
+ assert.ok(pass(Math.PI/2,0).force.drift<0);
+ const exit=ride(clean.p,{...w,strength:0},0,0,1/120,true);
+ assert.ok(exit.yaw===0&&exit.drive===0&&clean.p.carry>wrong.p.carry);
+ ride(clean.p,w,1,1,1/120,false);
+ assert.equal(clean.p.carry+clean.p.flow,0);
+}

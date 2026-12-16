@@ -1,8 +1,9 @@
+import {ride} from "./current.js";
 import {contact} from "./habitat.js";
 import {air,ground,clamp} from "./wilderness.js";
 const {sin,cos,hypot,atan2}=Math;
 export function spawn(){
- return {yaw:0,bank:0,pitch:0,course:0,elapsed:0,serial:0,pressure:0,glide:1.04,
+ return {flow:0,lean:0,carry:0,yaw:0,bank:0,pitch:0,course:0,elapsed:0,serial:0,pressure:0,glide:1.04,
   leftBrake:0,rightBrake:0,sway:0,swayRate:0,canopyCollapse:0,recoveryLift:0,water:false,
   x:0,z:-16,y:ground(0,-16)+1.04,vx:0,vy:0,vz:0,mode:"ground",inflation:0,
   wind:air(0,3641,0,0),airspeed:0,horizontalSpeed:0,verticalRate:0,near:0,phase:0,
@@ -66,12 +67,16 @@ export function step(s,c,d=1/120){
  const pitch=atan2(ay,horizontal),loading=clamp((v-9)/27);
  const pull=s.launch<2.1&&!canopy?0:c.lift;
  s.pullBack=pull;
- s.bank+=(-c.turn*(canopy?.65:1.32)-s.bank)*d*(manual?15:6);
- s.yaw-=s.bank*d*(canopy?.87:clamp(112/(v+14),.68,1.85));
+ const current=ride(s,w,c.turn,pull,d,manual&&!tuck&&!c.brake);
+ s.yaw+=current.yaw*d;
+ // Tighten fast, committed banks. Preserve the existing fine steering around centre.
+ const carve=manual&&!tuck?clamp((v-45)/55)*c.turn**2:0;
+ s.bank+=(-c.turn*(canopy?.65:1.32+.1*carve)-s.bank)*d*(manual?15+6*carve:6);
+ s.yaw-=s.bank*d*(canopy?.87:clamp(112/(v+14),.68,1.85)*(1+.38*carve));
  // Near vertical, horizontal airflow cannot reliably define a heading.
  const heading=horizontal<.5?s.yaw:atan2(ax,-az);
  const slip=atan2(sin(s.yaw-heading),cos(s.yaw-heading));
- const course=heading+slip*d*(manual?(tuck?7:12):tuck?1.7:4.2);
+ const course=heading+slip*d*(manual?(tuck?7:12+6*carve):tuck?1.7:4.2);
  s.course=course;
  const flare=!!c.brake&&!tuck;
  const aim=tuck?-1.535:canopy?-.19+.14*pull+.13*Number(flare):
@@ -79,16 +84,16 @@ export function step(s,c,d=1/120){
  const authority=canopy?1:loading;
  const angle=pitch+(manual?clamp((aim-pitch)*5.6,-3.9,2.85):
    clamp((aim-pitch)*2.6,-1.9,1.45))*d*authority;
- const drag=canopy?.00068+.00532*s.inflation**2:tuck?(manual?.00032:.00043):.00068+.00014*s.bank**2;
+ const drag=canopy?.00068+.00532*s.inflation**2:tuck?(manual?.00032:.00043):(.00068+.00014*s.bank**2)*(1-.48*s.carry);
  // Redirect airspeed with lift. Gravity and drag alone change its magnitude.
  s.recoveryLift=canopy?0:clamp((angle-pitch)/d)*loading;
  // Arcade gravity ramps up in a committed dive, then releases on pullout.
  const steep=manual&&(tuck||pull<0)?clamp((-sin(angle)-.42)/.56):0;
  const gravity=9.81+steep*(tuck?9:7);
- const speed=clamp(v+d*(-gravity*sin(angle)*authority-drag*v*v-(flare?.38*v:0)),0,203);
+ const speed=clamp(v+d*(current.drive+-gravity*sin(angle)*authority-drag*v*v-(flare?.38*v:0)),0,203);
  const planar=cos(angle)*speed;
- s.vx=w.x+sin(course)*planar;s.vz=w.z-cos(course)*planar;
- s.vy=w.y+sin(angle)*speed-9.81*d*(1-authority);
+ s.vx=w.x+sin(course)*planar+cos(course)*current.drift*d;s.vz=w.z-cos(course)*planar+sin(course)*current.drift*d;
+ s.vy=w.y+sin(angle)*speed+d*current.rise-9.81*d*(1-authority);
  s.airspeed=hypot(planar,s.vy-w.y);s.pitch=atan2(s.vy-w.y,planar);
  s.horizontalSpeed=hypot(s.vx,s.vz);s.pressure=loading;
  s.canopyCollapse=approach(s.canopyCollapse,canopy&&c.collapse?1:0,2);
@@ -105,7 +110,22 @@ export function step(s,c,d=1/120){
  }
  s.x+=s.vx*d;s.z+=s.vz*d;s.y+=s.vy*d;
  const floor=ground(s.x,s.z);
- s.glide=s.y-floor;s.verticalRate=s.vy;s.near=clamp(1-s.glide/58)*clamp(v/55);
+ s.glide=s.y-floor;s.verticalRate=s.vy;
+ // A pilot skimming a sheer wall can still be hundreds of metres above the valley.
+ // Probe each side of the actual course for sound and slipstream feedback only.
+ let clearance=s.glide;
+ if(manual&&v>20){
+  const sideX=cos(course),sideZ=sin(course);
+  for(const side of [-1,1]){
+   for(const radius of [12,28,46]){
+    if(radius>=clearance)break;
+    const gap=s.y-ground(s.x+side*sideX*radius,s.z+side*sideZ*radius);
+    clearance=Math.min(clearance,hypot(radius,Math.max(0,gap)));
+   }
+  }
+ }
+ const proximity=clamp(1-clearance/58)*clamp(v/55);
+ s.near+=(proximity-s.near)*(1-Math.exp(-16*d));
  if(s.glide<1.04&&floor===0&&s.horizontalSpeed>32&&s.vy>-12){
   // Shallow contact planes over water. Steep approaches enter the water.
   s.y=s.glide=1.04;s.vy=Math.max(.1,s.vy);s.vx*=1-.28*d;s.vz*=1-.28*d;

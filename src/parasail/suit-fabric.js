@@ -50,7 +50,7 @@ export function suitFabric(rider,arms,legs,palette){
         }
         point.lerpVectors(top,base,v);
         const billow=Math.sin(Math.PI*u)*Math.sin(Math.PI*v);
-        point.z+=billow*(.07+.016*Math.sin(u*31)+.009*Math.sin(v*8-state.elapsed*12));
+        point.z+=billow*(.07+.016*Math.sin(u*31)+.009*Math.sin(v*8-state.elapsed*12)+.033*(state.flow||0)*Math.sin(v*21+u*6-state.elapsed*32));
         if(side!==2)point.x+=sign*.095*u*Math.sin(Math.PI*v);
         position.setXYZ(n++,point.x,point.y,point.z);
       }

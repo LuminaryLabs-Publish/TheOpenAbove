@@ -55,7 +55,7 @@ function place(i,j){
  const slope=Math.max(Math.abs(height(x+4,z)-height(x-4,z)),Math.abs(height(x,z-4)-height(x,z+4)))/8;
  const summit=Math.abs(x)<40&&Math.abs(z)<34;
  const prop=(kind,name,w,h,color)=>({kind,name,x,y,z,w,h,color,id});
- if(summit&&Math.abs(x)<6)return null;
+ if((summit&&Math.abs(x)<6)||slope>1.55)return null;
  // Small, spaced groups of roofed refuges along habitable contours.
  const village=hash(Math.floor(i/8),Math.floor(j/8))<(id===18?.95:.08);
  if(village&&slope<.28&&y<regions[id][3]&&i%2===0&&j%2===0&&a>.24){

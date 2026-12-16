@@ -144,7 +144,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     const drift=Math.sin(state.elapsed*5);
     const flightAngle=state.pitch-Math.PI/2;
     pose(rider,flying?flightAngle:opening?flightAngle*(1-reach):-state.pitch*.53,
-      flying?-state.bank:-state.sway*.44+.08*(state.rightBrake-state.leftBrake),flying?0:-state.sway);
+      flying?-state.bank-.14*(state.lean||0):-state.sway*.44+.08*(state.rightBrake-state.leftBrake),flying?0:-state.sway);
     rider.position.y=-.11*state.canopyCollapse-.06*(state.impact||0);
     rider.updateMatrix();
     wing.material.emissiveIntensity=.21+.16*state.pressure;

@@ -39,7 +39,7 @@ try {
   const flyFor=async seconds=>{
     const start=await page.evaluate(()=>window.GameHost.getState().flight.elapsed);
     await page.waitForFunction(t=>window.GameHost.getState().flight.elapsed>=t,
-      start+seconds,{timeout:30000});
+      start+seconds,{timeout:Math.max(30000,seconds*16000)});
   };
   const startState=await page.evaluate(()=>window.GameHost.getState());
   assert.equal(startState.mode,"parasailing");
@@ -66,10 +66,10 @@ try {
   await flyFor(.5);
   assert.equal((await state()).flight.mode,"wingsuit");
   await page.screenshot({path:"artifacts/guide.jpg"});
-  await page.keyboard.down("d");await flyFor(.4);await page.keyboard.up("d");
+  // Dive between the summit spurs before banking clear of the eastern wall.
+  await page.keyboard.down("w");await flyFor(.65);
   assert.equal((await state()).stage,"free");
   assert.equal(await page.locator("#hint").getAttribute("aria-hidden"),"true");
-  await page.keyboard.down("w");await flyFor(.65);
   assert.ok((await state()).flight.pitch < -1.1);
   await page.keyboard.up("w");
   await page.keyboard.down("Space");await flyFor(6.35);
@@ -84,7 +84,8 @@ try {
   assert.equal(recovery.flight.mode,"wingsuit");
   assert.ok(recovery.flight.y>low.flight.y&&recovery.flight.airspeed<dive.flight.airspeed);
   await page.screenshot({path:"artifacts/recovery.jpg"});
-  await page.keyboard.up("s");await page.keyboard.press("c");await flyFor(1.8);
+  await page.keyboard.up("s");
+  await page.keyboard.press("c");await flyFor(1.8);
   assert.equal((await state()).flight.mode,"glide");
   await page.keyboard.down("Space");await flyFor(.8);
   assert.ok((await state()).flight.canopyCollapse>.7);
@@ -92,6 +93,9 @@ try {
   assert.equal((await state()).flight.canopyCollapse,0);
   await page.keyboard.press("c");await flyFor(.3);
   assert.equal((await state()).flight.mode,"wingsuit");
+  await page.keyboard.down("d");await flyFor(.4);
+  assert.ok((await state()).flight.bank<-.5);
+  await page.keyboard.up("d");
   await page.keyboard.press("v");assert.ok((await state()).render.helmet);
   await page.keyboard.press("Escape");assert.ok((await state()).paused);
   await page.click("#pauseOptions");

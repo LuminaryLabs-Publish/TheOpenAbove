@@ -1,3 +1,4 @@
+import {streamers} from "./streamers.js";
 import {flightFov} from "./flight-view.js";
 import {launchInput,readyToFly,hasFlightInput} from "./launch.js";
 import kit from "./flight-kit.json" with {type:"json"};
@@ -134,7 +135,7 @@ export function startParasail(){
   }));
   sky.renderOrder=1;scene.add(sky);
   let canopy=createCanopyRider();scene.add(canopy.root);
-  const ribbons=createWindStreaks(scene),wake=slipstream(scene),audio=flightSound();
+  const currents=streamers(scene),ribbons=createWindStreaks(scene),wake=slipstream(scene),audio=flightSound();
   const prefs={wind:.8,harness:.68,music:0,vario:0,fabric:.63,look:true,reduced:matchMedia("(prefers-reduced-motion:reduce)").matches};
   let flight=spawn(),paused=false,disposed=false,frame=0,last=performance.now(),acc=0;
   let yawView=0,viewDistance=4,orbit=0,vertical=0,helmet=false;
@@ -199,6 +200,7 @@ export function startParasail(){
     }
     clouds.update(flight.elapsed,reduced,mist);
     ribbons.update(flight,()=>true,reduced);
+    currents(flight,camera,reduced);
     renderer.render(scene,camera);
     if(stage==="launch"&&flight.elapsed>.36)$("home").hidden=true;
     const label=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};

@@ -24,6 +24,10 @@ export function landscape(scene){
     vec2 uvRock=worldP.xz+worldP.y*vec2(.58,.73);
     float strata=texture2D(grain,uvRock*.00042).r+texture2D(grain,uvRock*.0032).r;
     float detail=texture2D(grain,uvRock*.08).r+texture2D(grain,uvRock*.42).r;
+    float bed=worldP.y*.18+worldP.x*.063+worldP.z*.043+strata*2.1;
+    float layers=sin(bed)+.45*sin(3.1*bed)+.23*sin(7.6*bed);
+    float cliff=1.-smoothstep(.24,.67,abs(normalize(inverseTransformDirection(vNormal,viewMatrix)).y));
+    diffuseColor.rgb*=1.+cliff*layers*.092*(1.-smoothstep(220.,900.,length(cameraPosition-worldP)));
     diffuseColor.rgb*=clamp(.98+.57*(strata-1.58)+.42*(detail-1.58),.5,1.25);
    `);
  };
@@ -50,7 +54,8 @@ export function landscape(scene){
    // Sample across tile boundaries at the same world scale for lighting and tint.
    const dx=height(x-8,z)-height(x+8,z),dz=height(x,z-8)-height(x,z+8);
    const length=Math.hypot(dx,16,dz),slope=Math.hypot(dx,dz)/16;
-   const ice=clamp((h-line)/160+.45+random(x,z)*.3-slope*.53);
+   // Snow settles on shoulders and ledges, leaving steep faces exposed.
+   const ice=clamp((h-line)/160+.45+random(x,z)*.3-slope*.53)*clamp(1.65-slope*.84);
    tint.copy(hues[a]).lerp(hues[b],k).lerp(rock,clamp(slope-.34)*.86).lerp(snow,ice);
    tint.multiplyScalar(.8+.09*random(x,z)+.05*Math.cos(h*.22));
    p.push(x-u,h,z-v);colors.push(tint.r,tint.g,tint.b);
@@ -155,6 +160,10 @@ export function particles(scene){
   const emit=(x,y,z,r,t,a)=>points.push({x,y,z,r,t,life:t,a,wind:s.wind});
   const [id]=district(s.x,s.z);
   if(s.y>regions[id][3]&&s.y<6200)for(let i=0;i<dt*140;i++)emit(s.x+Math.random()*26-13,s.y+Math.random()*9-3,s.z+Math.random()*24-12,.035,1,.85);
+  if(s.flow>.24&&!reduced){
+   const a=s.elapsed*13;
+   emit(s.x+Math.cos(a)*8,s.y+Math.sin(a*2)*4,s.z+Math.sin(a)*8,.29,.8,.18*s.flow);
+  }
   if(s.grounded&&s.speed>2||!s.grounded&&s.glide<6||s.impact>.28){
    const y=ground(s.x,s.z);
    for(let i=0;i<(s.grounded?1:7);i++)emit(s.x+Math.random()-.5,y+.15+Math.random()*.26,s.z+Math.random()-.5,y===0?.47:.24,.55,.74);

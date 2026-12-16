@@ -36,7 +36,7 @@ export function slipstream(scene){
     sample.wind.set(f.wind.x,f.wind.y,f.wind.z);
     count=Math.min(size,count+1);
     const life=.15;
-    const gain=.14+.27*f.near+.18*Math.abs(f.bank);
+    const gain=.14+.34*(f.flow||0)+.27*f.near+.18*Math.abs(f.bank);
     let n=0;
     for(let j=1;j<count;j++){
       const a=history[(head-j+1+size)%size],b=history[(head-j+size)%size];
