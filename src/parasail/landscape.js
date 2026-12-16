@@ -42,41 +42,46 @@ export function landscape(scene){
   `);
  };
  lake.rotation.x=-Math.PI/2;scene.add(lake);
- function tile(u,v,size){
-  const n=size>512?10:16,cell=size/n,p=[],colors=[],index=[],tint=new T.Color();
-  function vertex(x,z,h){
+ function tile(u,v,size,n,edges){
+  const cell=size/n,p=[],colors=[],normals=[],index=[],tint=new T.Color();
+  function vertex(x,z){
+   const h=height(x,z);
    const [a,b,k]=district(x,z),line=regions[a][3]*(1-k)+regions[b][3]*k;
-   const slope=Math.hypot(height(x+8,z)-h,height(x,z+8)-h)/8;
+   // Sample across tile boundaries at the same world scale for lighting and tint.
+   const dx=height(x-8,z)-height(x+8,z),dz=height(x,z-8)-height(x,z+8);
+   const length=Math.hypot(dx,16,dz),slope=Math.hypot(dx,dz)/16;
    const ice=clamp((h-line)/160+.45+random(x,z)*.3-slope*.53);
    tint.copy(hues[a]).lerp(hues[b],k).lerp(rock,clamp(slope-.34)*.86).lerp(snow,ice);
-   tint.multiplyScalar(.74+.19*random(x,z)+.07*Math.cos(h*.22));
-   p.push(x-u,h,z-v);colors.push(...tint.toArray());
+   tint.multiplyScalar(.8+.09*random(x,z)+.05*Math.cos(h*.22));
+   p.push(x-u,h,z-v);colors.push(tint.r,tint.g,tint.b);
+   normals.push(dx/length,16/length,dz/length);
+   return p.length/3-1;
   }
-  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
-   const x=u+i*cell,z=v+j*cell,l=j*(n+1)+i;
-   vertex(x,z,height(x,z));
-   if(i<n&&j<n)index.push(l,l+n+1,l+1,l+1,l+n+1,l+n+2);
-  }
-  // Skirts close cracks across adjacent levels of detail.
-  for(const [start,step] of [[0,1],[n*(n+1),1],[0,n+1],[n,n+1]]){
-   for(let j=0;j<=n;j++){
-    const a=start+j*step,b=p.length/3;
-    // Skirts must not contribute side-facing normals to the top surface.
-    p.push(p[a*3],p[a*3+1],p[a*3+2],p[a*3],p[a*3+1]-cell*4,p[a*3+2]);
-    colors.push(...colors.slice(a*3,a*3+3),...colors.slice(a*3,a*3+3));
-    if(j)index.push(b-2,b-1,b,b,b-1,b+1);
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)vertex(u+i*cell,v+j*cell);
+  // Insert the adjacent fine edge into the coarse face. Only transition cells
+  // need a fan, including corner cells that meet two finer neighbors.
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+   const l=j*(n+1)+i,x=u+i*cell,z=v+j*cell;
+   const west=i===0&&edges[0][j],south=j===n-1&&edges[1][i];
+   const east=i===n-1&&edges[2][j],north=j===0&&edges[3][i];
+   if(!(west||south||east||north)){
+    index.push(l,l+n+1,l+1,l+1,l+n+1,l+n+2);continue;
    }
+   const ring=[l];
+   if(west)for(const t of west)ring.push(vertex(x,t));
+   ring.push(l+n+1);
+   if(south)for(const t of south)ring.push(vertex(t,z+cell));
+   ring.push(l+n+2);
+   if(east)for(let k=east.length-1;k>=0;k--)ring.push(vertex(x+cell,east[k]));
+   ring.push(l+1);
+   if(north)for(let k=north.length-1;k>=0;k--)ring.push(vertex(north[k],z));
+   const center=vertex(x+cell/2,z+cell/2);
+   for(let k=0;k<ring.length;k++)index.push(center,ring[k],ring[(k+1)%ring.length]);
   }
-  const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));
-  g.setAttribute("color",new T.Float32BufferAttribute(colors,3));g.setIndex(index);g.computeVertexNormals();
-  // Use the same world-space differential on both sides of each seam.
-  const normal=new T.Vector3();
-  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
-   if(i&&j&&i<n&&j<n)continue;
-   const x=u+i*cell,z=v+j*cell;
-   normal.set(height(x-8,z)-height(x+8,z),16,height(x,z-8)-height(x,z+8)).normalize();
-   g.attributes.normal.setXYZ(j*(n+1)+i,normal.x,normal.y,normal.z);
-  }
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+  g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  g.setAttribute("normal",new T.Float32BufferAttribute(normals,3));g.setIndex(index);
   const mesh=new T.Mesh(g,surface);mesh.position.set(u,0,v);
   scene.add(mesh);return mesh;
  }
@@ -92,18 +97,42 @@ export function landscape(scene){
   lake.position.set(s.x,0,s.z);
   const token=Math.floor(s.x/64)+":"+Math.floor(s.z/64);
   if(last===token)return;
-  last=token;const alive=new Set();
+  last=token;const alive=new Set(),leaves=[],rows=new Map(),columns=new Map();
+  function register(lines,line,start,cell,n){
+   if(!lines.has(line))lines.set(line,new Set());
+   const points=lines.get(line);
+   for(let i=0;i<=n;i++)points.add(start+i*cell);
+  }
   function visit(x,z,size){
    const d=Math.max(Math.abs(x+size*.5-s.x),Math.abs(z+size*.5-s.z));
    if(d>28500+size)return;
    if(size>128&&d<size*1.36){
     const h=size/2;visit(x,z,h);visit(x+h,z,h);visit(x,z+h,h);visit(x+h,z+h,h);return;
    }
-   const key=[x,z,size].join(":");alive.add(key);
-   if(!tiles.has(key))tiles.set(key,tile(x,z,size));
+   const n=size<=4096?16:8,cell=size/n;
+   leaves.push({x,z,size,n,cell});
+   for(const d of [0,size]){
+    register(columns,x+d,z,cell,n);register(rows,z+d,x,cell,n);
+   }
+  }
+  function extras(points,start,cell,n){
+   const result=[];
+   for(const t of points){
+    const q=(t-start)/cell;
+    if(q>0&&q<n&&!Number.isInteger(q))(result[Math.floor(q)]??=[]).push(t);
+   }
+   for(const list of result)if(list)list.sort((a,b)=>a-b);
+   return result;
   }
   const scale=8192;
   for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)visit((Math.floor(s.x/scale)+i)*scale,(Math.floor(s.z/scale)+j)*scale,scale);
+  // Determine all visible neighbors before building any transition geometry.
+  for(const {x,z,size,n,cell} of leaves){
+   const edges=[extras(columns.get(x),z,cell,n),extras(rows.get(z+size),x,cell,n),
+    extras(columns.get(x+size),z,cell,n),extras(rows.get(z),x,cell,n)];
+   const key=[x,z,size,JSON.stringify(edges)].join(":");alive.add(key);
+   if(!tiles.has(key))tiles.set(key,tile(x,z,size,n,edges));
+  }
   for(const [key,m] of tiles)if(!alive.has(key)){
    m.removeFromParent();m.geometry.dispose();m.children.forEach(c=>c.dispose());tiles.delete(key);
   }

@@ -74,3 +74,40 @@ for(const [x,z] of [[-933,-356510],[-994,-356497],[-1056,-356477]]){
  }
 }
 console.log("Summit sprint",launchTime,"s, brake lines, all regional starts, scenery, cable and water contacts passed");
+
+// Check the actual streamed meshes, including fine/coarse transitions after moving.
+const {Scene}=await import("three");
+const {landscape}=await import("../src/parasail/landscape.js");
+const scene=new Scene(),refresh=landscape(scene);
+let shared=0,transitions=0;
+for(const [x,z] of [[0,-16],[133,-219],[-933,-356510]]){
+ refresh({...airStart(0),x,z});
+ const seams=new Map();
+ for(const mesh of scene.children){
+  if(!mesh.isMesh||!mesh.material.isMeshStandardMaterial||!mesh.material.vertexColors)continue;
+  const {position:p,normal,color}=mesh.geometry.attributes,idx=mesh.geometry.index.array;
+  const {x:u,z:v}=mesh.position;
+  mesh.geometry.computeBoundingBox();
+  const size=mesh.geometry.boundingBox.max.x;
+  for(let i=0;i<idx.length;i+=3){
+   const a=idx[i],b=idx[i+1],c=idx[i+2];
+   const area=(p.getZ(b)-p.getZ(a))*(p.getX(c)-p.getX(a))-(p.getX(b)-p.getX(a))*(p.getZ(c)-p.getZ(a));
+   assert.ok(area>0,"inverted or degenerate terrain face");
+   for(let j=0;j<3;j++){
+    const from=idx[i+j],to=idx[i+(j+1)%3];
+    const ax=p.getX(from),az=p.getZ(from),bx=p.getX(to),bz=p.getZ(to);
+    if(!(ax===bx&&(ax===0||ax===size)||az===bz&&(az===0||az===size)))continue;
+    if(Math.max(Math.abs(u+ax-x),Math.abs(v+az-z),Math.abs(u+bx-x),Math.abs(v+bz-z))>27000)continue;
+    const start=[u+ax,v+az],end=[u+bx,v+bz];
+    const sample=k=>[p.getY(k),normal.getX(k),normal.getY(k),normal.getZ(k),color.getX(k),color.getY(k),color.getZ(k)];
+    const reverse=end+"|"+start,other=seams.get(reverse);
+    if(!other){seams.set(start+"|"+end,{size,a:sample(from),b:sample(to)});continue}
+    assert.deepEqual(sample(from),other.b);assert.deepEqual(sample(to),other.a);
+    shared++;if(other.size!==size)transitions++;seams.delete(reverse);
+   }
+  }
+ }
+ assert.equal(seams.size,0,"open terrain edges");
+}
+assert.ok(transitions>0);
+console.log(shared,"matching terrain edges including",transitions,"mixed-resolution edges");
