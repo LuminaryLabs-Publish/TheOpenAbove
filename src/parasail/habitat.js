@@ -1,3 +1,4 @@
+import {valleyEcology} from "./valley-fit.js";
 import {tree,treeRadius,families} from "./forest.js";
 import {nearest,township} from "./districts.js";
 import {mesas,ground,district,regions,height,clamp} from "./wilderness.js";
@@ -55,7 +56,8 @@ export function objectAt(i,j){
 function place(i,j){
  const a=hash(i,j),b=hash(i+9,j-13),r=hash(i-17,j+5);
  const x=16*i+3+10*b,z=16*j+3+10*a;
- if(reserved(mesas(x,z),x,z))return null;
+ const pair=mesas(x,z),hab=valleyEcology(pair,x,z);
+ if(hab?.inRiver||reserved(pair,x,z))return null;
  const plaza=nearest(z);
  if(Math.abs(x-plaza.x)<135&&Math.abs(z-plaza.z)<402)return null;
  const [lo,hi,t]=district(x,z),id=r<t?hi:lo;
@@ -73,7 +75,7 @@ function place(i,j){
  }
  // Preserve the launch ledge, ski lift and open shoreline corridors.
  const grove=.68+.26*Math.sin(x/113+Math.cos(z/145))+.22*Math.cos(z/78+x/191);
- if(!summit&&y>5&&slope<.86&&y<regions[id][3]-60&&a<regions[id][4]*grove&&
+ if(!summit&&y>5&&slope<.86&&y<regions[id][3]-60&&a<clamp(regions[id][4]*(grove+(hab?.groves??0)*.56))&&
     !(Math.abs(x)<50&&z> -3700&&z<0)&&!(x< -480&&x> -1560&&z> -1880&&z< -1250)){
   return tree(id,x,y,z,r,b,slope);
  }

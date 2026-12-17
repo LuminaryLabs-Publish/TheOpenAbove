@@ -85,7 +85,7 @@ function headwall(x,z,base){
 const lattice=new Float64Array(32768*3).fill(NaN);
 export function mesas(x,z){
  const i=Math.round(x/width);
- return i?pair(i,Math.round((z+5400)/length),rawHeight):null;
+ return i?pair(i,Math.round((z+5400)/length),rawHeight,ground):null;
 }
 function calculate(x,z){
  const h=rawHeight(x,z),p=mesas(x,z);

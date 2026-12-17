@@ -1,9 +1,10 @@
+import {valleyEcology} from "./valley-fit.js";
 import {ecology} from "./ecology.js";
 import * as T from "three";
-import {height,regions,district,clamp,ground} from "./wilderness.js";
+import {height,regions,district,clamp,ground,mesas} from "./wilderness.js";
 const random=(x,z)=>{const r=Math.sin(x*71.23+z*69.56)*24681;return r-Math.floor(r)};
 
-const snow=new T.Color(0xf3faff);
+const snow=new T.Color(0xf3faff),bankTint=new T.Color(0x466559),gravelTint=new T.Color(0x998a70);
 // Rock, ground, vegetation accent, bed frequency and wetness in district order.
 const finishes=[
  [0x706866,0x687d45,0xb2b86b,.18,.16], // Alpine
@@ -120,8 +121,11 @@ export function landscape(scene,airLight){
    accent.copy(A.accent).lerp(B.accent,k);
    tint.copy(A.grass).lerp(B.grass,k).lerp(accent,clamp(.68*patch*patch+shore))
      .lerp(stone,clamp((slope-.28)*.93)).lerp(snow,ice);
-   const wet=T.MathUtils.lerp(A.wet,B.wet,k);
-   geology.push(T.MathUtils.lerp(A.freq,B.freq,k),wet,ice,T.MathUtils.lerp(regions[a][4],regions[b][4],k)*clamp(1.4-slope*1.6)*clamp((line-h-60)/150));
+   const habitat=valleyEcology(mesas(x,z),x,z);
+   const wet=clamp(T.MathUtils.lerp(A.wet,B.wet,k)+(habitat?.bank??0)*.22);
+   if(habitat){tint.lerp(bankTint,habitat.bank*.24*(1-ice));
+     tint.lerp(gravelTint,habitat.path*.61);}
+   geology.push(T.MathUtils.lerp(A.freq,B.freq,k),wet,ice,clamp(T.MathUtils.lerp(regions[a][4],regions[b][4],k)*(1+(habitat?.groves??0)*.55))*clamp(1.4-slope*1.6)*clamp((line-h-60)/150));
    tint.multiplyScalar(.8+.09*random(x,z)+.05*Math.cos(h*.22));
    p.push(x-u,h,z-v);colors.push(tint.r,tint.g,tint.b);
    normals.push(dx/length,16/length,dz/length);

@@ -1,5 +1,6 @@
 import * as T from "three";
-import {mesas} from "./wilderness.js";
+import {mesas,ground} from "./wilderness.js";
+import {accessStart,accessEnd,reach,roadAt,channelZ,bedY} from "./valley-fit.js";
 import {width,length,townRadius} from "./plateaus.js";
 import {shape} from "./station-kit.js";
 import assets from "./settlement.json" with {type:"json"};
@@ -10,6 +11,8 @@ export function plateauView(scene){
  const active=new Map(),crowd=townView(scene,true);
  const block=new T.BoxGeometry(),wood=new T.MeshLambertMaterial();
  const paint=new T.MeshLambertMaterial({vertexColors:true});
+ const gravel=new T.MeshLambertMaterial({color:0xa0967d,side:T.DoubleSide});
+ const stream=new T.MeshPhongMaterial({color:0x356b6d,specular:0x567d7b,shininess:32,side:T.DoubleSide});
  const matrix=new T.Matrix4(),color=new T.Color();
  function build(p,near){
   const root=new T.Group(),groups=new Map();
@@ -55,6 +58,33 @@ export function plateauView(scene){
    });
    root.add(mesh);
   }
+  if(near){
+   function ribbon(points,material){
+    const geometry=new T.BufferGeometry(),v=[],ix=[];
+    points.forEach(([ax,ay,az,bx,by,bz],i)=>{
+      v.push(ax-p.x,ay-p.y,az-p.z,bx-p.x,by-p.y,bz-p.z);
+      if(i>0){const a=2*i;ix.push(a-2,a,a-1,a-1,a,a+1);}
+    });
+    geometry.setAttribute("position",new T.Float32BufferAttribute(v,3));
+    geometry.setIndex(ix);geometry.computeVertexNormals();
+    const mesh=new T.Mesh(geometry,material);mesh.receiveShadow=true;root.add(mesh);
+   }
+   for(const road of p.land.access){
+    const samples=[];
+    for(let d=accessStart;d<=accessEnd-42;d+=6){
+      const {x,z}=roadAt(p,road,d);
+      const span=6+.65*Math.sin(d*.13+p.phase);
+      samples.push([x,ground(x,z-span)+.52,z-span,x,ground(x,z+span)+.52,z+span]);
+    }
+    ribbon(samples,gravel);
+   }
+   const water=[];
+   for(let dx=-reach;dx<=reach;dx+=8){
+    const x=p.x+dx,z=channelZ(p,dx),w=11+3*Math.sin(dx/65+p.phase),y=bedY(p,dx)+1.7;
+    water.push([x,y,z-w,x,y,z+w]);
+   }
+   ribbon(water,stream);
+  }
   scene.add(root);
   return {root,near};
  }
@@ -81,6 +111,6 @@ export function plateauView(scene){
  };
  function release(root){
   root.removeFromParent();
-  root.children.forEach(mesh=>mesh.dispose());
+  root.children.forEach(mesh=>{if(mesh.isInstancedMesh)mesh.dispose();else mesh.geometry.dispose();});
  }
 }
