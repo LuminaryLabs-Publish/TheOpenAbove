@@ -27,7 +27,7 @@ export function foliage(clock){
     shader.uniforms.seconds=clock;
     shader.vertexShader='uniform vec2 breeze; uniform float seconds;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      float phase=dot(instanceMatrix[3].xz,vec2(.036,.082))+seconds*1.9;
+      float phase=dot(instanceMatrix[3].xz+modelMatrix[3].xz,vec2(.036,.082))+seconds*1.9;
       float bend=smoothstep(-.25,.6,position.y)*(.081+.034*sin(phase)+.017*sin(phase*2.4));
       transformed.xz+=bend*vec2(dot(instanceMatrix[0].xz,breeze),dot(instanceMatrix[2].xz,breeze))
         /max(vec2(1.),vec2(length(instanceMatrix[0].xz),length(instanceMatrix[2].xz)))/12.;

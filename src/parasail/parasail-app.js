@@ -151,10 +151,10 @@ export function startParasail(){
   const manual=()=>!paused&&(stage==="guide"||stage==="free");
   let pointerType="mouse",pendingLock=false;
   const inFlight=()=>!paused&&!disposed&&stage!=="home"&&stage!=="impact";
-  function lockMouse(explicit=false){
-    if(!explicit&&touchScreen.matches)return;
+  function lockMouse(){
+    // The initiating pointer determines capture, independent of window width.
     if(!inFlight()||pointerType!=="mouse"||!$("capture").checked||document.pointerLockElement||
-       pendingLock||!canvas.requestPointerLock||!navigator.userActivation?.isActive)return;
+       pendingLock||!canvas.requestPointerLock||navigator.userActivation?.isActive===false)return;
     pendingLock=true;
     try{canvas.requestPointerLock()?.catch(()=>{pendingLock=false})}
     catch{pendingLock=false}
@@ -349,6 +349,7 @@ export function startParasail(){
   regions.forEach(([label],i)=>$("region").add(new Option(label,i)));
   $("airdrop").onclick=()=>restart(airStart(Number($("region").value)));
   $("crowd").oninput=()=>{prefs.crowd=Number($("crowd").value)};
+  $("bridgeRun").onclick=()=>restart(practice(Number($("region").value),false,true));
   $("townRun").onclick=()=>restart(practice(Number($("region").value)));
   $("skyDrop").onclick=()=>restart(practice(Number($("region").value),true));
   $("walk").onclick=()=>restart(flight);
@@ -389,7 +390,7 @@ export function startParasail(){
     drag=e.pointerId;looking=e.button===2||classic();
     lastPointer=[e.clientX,e.clientY];
     if(!document.pointerLockElement)canvas.setPointerCapture(e.pointerId);
-    if(e.button===0)lockMouse(true);
+    if(e.button===0)lockMouse();
   });
   on(canvas,"pointermove",e=>{
     if(!manual()||drag!==null&&drag!==e.pointerId)return;

@@ -2,6 +2,7 @@ import {terrace} from "./districts.js";
 import {deflect} from "./current.js";
 import {prepareHeightfield} from "nexusengine/domains/physics/surfaces";
 import {windAt,riverX} from "./parasail-flight-sim.js";
+import {pair,width,length,shapePlateau} from "./plateaus.js";
 const {sin,cos,abs,floor}=Math;
 export const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
 const smooth=n=>clamp(n)**2*(3-2*clamp(n));
@@ -82,7 +83,14 @@ function headwall(x,z,base){
 // Tiles, slope samples, light probes and collision cells share the 8 m lattice.
 // Keep exact coordinate tags so eviction cannot change the sampled height.
 const lattice=new Float64Array(32768*3).fill(NaN);
-function calculate(x,z){return Math.fround(terrace(x,z,rawHeight(x,z),rawHeight))}
+export function mesas(x,z){
+ const i=Math.round(x/width);
+ return i?pair(i,Math.round((z+5400)/length),rawHeight):null;
+}
+function calculate(x,z){
+ const h=rawHeight(x,z),p=mesas(x,z);
+ return Math.fround(p?shapePlateau(x,z,h,p):terrace(x,z,h,rawHeight));
+}
 export function height(x,z){
  if(!Number.isInteger(x/8)||!Number.isInteger(z/8))return calculate(x,z);
  const i=((Math.imul(x/8,73856093)^Math.imul(z/8,19349663))&32767)*3;

@@ -7,7 +7,7 @@ const palettes=[
  [0xf6ac42,0xc53243,0x194b58],[0xeee6cc,0x248b9c,0xe56544],
  [0xb68058,0x355953,0x513b31],[0xe8ccb0,0x924435,0x785754]
 ];
-export function townView(scene){
+export function townView(scene,local=false){
  let town,node,people,last=-1;
  const cube=new T.BoxGeometry(),roof=new T.ConeGeometry(1,1,4).rotateY(Math.PI/4);
  const mat=new T.MeshLambertMaterial(),pose=new T.Object3D(),color=new T.Color();
@@ -22,6 +22,7 @@ export function townView(scene){
  function build(t){
   town=t;node=new T.Group();scene.add(node);last=-1;
   node.position.set(t.x,t.y,t.z);
+  if(local){people=batch(cube,6*28*6);people.frustumCulled=false;return}
   const blocks=batch(cube,900),tops=batch(roof,t.lots.length*2),k=t.style,[wall,tile,trim]=palettes[k];
   const box=(...a)=>part(blocks,...a);
   box(0,.02,0,19,.1,280,0x85796c);
@@ -49,13 +50,14 @@ export function townView(scene){
   }
   people=batch(cube,6*28*6);people.frustumCulled=false;
  }
- return s=>{
-  const p=nearest(s.z),distance=Math.hypot(s.x-p.x,s.z-p.z);
+ return (s,active)=>{
+  if(local&&!active){if(node){node.removeFromParent();people.dispose();node=null}return}
+  const p=active??nearest(s.z),distance=Math.hypot(s.x-p.x,s.z-p.z);
   if(node&&(town.id!==p.id||distance>2300)){
    node.removeFromParent();node.children.forEach(m=>m.dispose());node=null;
   }
   if(distance>2200)return;
-  if(!node)build(township(s.z,ground));
+  if(!node)build(active??township(s.z,ground));
   people.visible=distance<615;
   if(!people.visible||last>=0&&s.elapsed>=last&&s.elapsed-last<(distance>180?.14:.032))return;
   last=s.elapsed;people.count=0;

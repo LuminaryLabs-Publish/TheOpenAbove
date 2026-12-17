@@ -4,6 +4,7 @@ const suites = [
   "tests/summit.mjs",
   "tests/stride.mjs",
   "tests/freestyle.mjs",
+  "tests/plateaus.mjs",
   "tests/flight-intent.mjs",
   "tests/smoke.mjs",
   "tests/sky-racing.mjs",

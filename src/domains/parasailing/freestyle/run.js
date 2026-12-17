@@ -55,7 +55,7 @@ export function createRun(){
     if(o.kind==="tree"&&!o.fallen&&s.y>o.y+o.h&&clearance<9)skimming=true;
     mark(o.x+":"+o.z,clearance,o);
    });
-   const town=env.town(s.z);
+   const town=env.town(s.z,s.x);
    if(town){
     const d=distanceToCloudSegment(prior,s,town);
     mark(town.id,Math.max(0,d-8),town);

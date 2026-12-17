@@ -1,7 +1,8 @@
 import {tree,treeRadius,families} from "./forest.js";
 import {nearest,township} from "./districts.js";
+import {mesas,ground,district,regions,height,clamp} from "./wilderness.js";
+import {reserved,visitPair} from "./plateaus.js";
 // Deterministic 16 m cells. A single descriptor supplies visible scale and contact bounds.
-import {ground,district,regions,height,clamp} from "./wilderness.js";
 const cache=new Map();
 const rocks=["granite","shard","erratic","pillar","cobble","basalt","crag","scree","schist","block","slate","horn","stack","bench","fin","shard","cobble","spur","wedge","needle"];
 const hash=(a,b)=>{const v=Math.sin(a*13.319+b*81.783)*34317.31;return v-Math.floor(v)};
@@ -54,6 +55,7 @@ export function objectAt(i,j){
 function place(i,j){
  const a=hash(i,j),b=hash(i+9,j-13),r=hash(i-17,j+5);
  const x=16*i+3+10*b,z=16*j+3+10*a;
+ if(reserved(mesas(x,z),x,z))return null;
  const plaza=nearest(z);
  if(Math.abs(x-plaza.x)<135&&Math.abs(z-plaza.z)<402)return null;
  const [lo,hi,t]=district(x,z),id=r<t?hi:lo;
@@ -83,6 +85,7 @@ function place(i,j){
 }
 // Use the same world objects for collision, proximity scoring and visual placement.
 export function nearby(x,z,r,visit){
+ visitPair(mesas(x,z),x,z,r,visit);
  const p=nearest(z);
  if(Math.abs(x-p.x)<r+130&&Math.abs(z-p.z)<r+375){
   for(const o of township(z,ground).objects)if(Math.abs(x-o.x)<=r+o.w&&Math.abs(z-o.z)<=r+(o.depth??o.w))visit(o);

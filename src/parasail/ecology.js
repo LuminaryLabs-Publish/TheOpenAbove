@@ -1,3 +1,4 @@
+import {plateauView} from "./plateau-view.js";
 import * as T from "three";
 import {treeGeometry} from "./grove.js";
 import {townView} from "./town-view.js";
@@ -26,7 +27,7 @@ export function ecology(scene){
  const clock={value:0},leaves=foliage(clock),models=new Map(),chunks=new Map();
  const stone=new T.MeshLambertMaterial(),buildings=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});
  const matrix=new T.Matrix4(),color=new T.Color();
- const town=townView(scene);
+ const town=townView(scene),plateaus=plateauView(scene);
  function build(i,j,lod,groups=new Map()){
 
   const add=o=>{
@@ -46,6 +47,8 @@ export function ecology(scene){
  }
  function pack(groups,lod){
   const node=new T.Group();
+  const anchor=groups.values().next().value?.[0];
+  if(anchor)node.position.set(Math.floor(anchor.x/512)*512,0,Math.floor(anchor.z/512)*512);
   for(const [name,list] of groups){
    const o=list[0],tree=o.kind==="tree"&&!o.fallen,home=list[0].kind==="house";
    if(tree&&!models.has(name))models.set(name,treeGeometry(o.family,lod,lod?0:o.seed%3));
@@ -62,7 +65,7 @@ export function ecology(scene){
     const buried=home||tree||o.fallen?0:.32;
     if(tree)matrix.makeRotationY(x+z).scale(new T.Vector3(w,h,w));
     else matrix.makeScale(w,o.fallen?1:h*(1+buried),o.fallen?1:w);
-    matrix.setPosition(x,y-h*buried,z);
+    matrix.setPosition(x-node.position.x,y-h*buried,z-node.position.z);
     batch.setMatrixAt(k,matrix);
     color.setHex(tree?0xffffff:o.fallen?o.bark:tint);
     if(tree)color.offsetHSL(.022*Math.cos(x/44+z/57),.09*Math.sin(z),.048*Math.sin(x*.07+z*.032)+.024);
@@ -91,7 +94,7 @@ export function ecology(scene){
  }
  let previous="";
  return s=>{
-  town(s);
+  town(s);plateaus(s);
   landmarks.visible=Math.hypot(s.x-station.x,s.z-station.z)<5800;
   clock.value=s.elapsed;leaves.wind.value.set(s.wind.x,s.wind.z);
   const i=Math.floor(s.x/128),j=Math.floor(s.z/128),u=Math.round((s.vx||0)/256),v=Math.round((s.vz||0)/256),height=s.glide>545?2:s.glide>265?1:0,key=[i,j,u,v,height].join(":");

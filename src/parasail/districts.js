@@ -6,6 +6,7 @@ export function site(index){
   if(!sites.has(index)){
     const region=(index%20+20)%20,style=sequence[region];
     const x=[0,-160,80,-192,128,224][style],z=-index*32000-5400;
+    if(sites.size>=64)sites.delete(sites.keys().next().value);
     sites.set(index,{x,z,region,style,id:"plaza:"+index,name:styles[style]});
   }
   return sites.get(index);

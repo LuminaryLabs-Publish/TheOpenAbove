@@ -185,7 +185,8 @@ export function landscape(scene,airLight){
    if(size>128&&Math.min(d,ahead)<size*1.36){
     const h=size/2;visit(x,z,h);visit(x+h,z,h);visit(x,z+h,h);visit(x+h,z+h,h);return;
    }
-   const n=size<=1024?16:8,cell=size/n;
+   // Retain the 64 m lattice under visible towns, including the coarse outer rings.
+   const n=size<=1024?16:d<=5200+size*.5?size/64:8,cell=size/n;
    leaves.push({x,z,size,n,cell});
    for(const d of [0,size]){
     register(columns,x+d,z,cell,n);register(rows,z+d,x,cell,n);
@@ -216,7 +217,7 @@ export function landscape(scene,airLight){
   for(const {x,z,size,n,cell} of leaves){
    const edges=[extras(columns.get(x),z,cell,n),extras(rows.get(z+size),x,cell,n),
     extras(columns.get(x+size),z,cell,n),extras(rows.get(z),x,cell,n)];
-   const key=[x,z,size,JSON.stringify(edges)].join(":");alive.add(key);
+   const key=[x,z,size,n,JSON.stringify(edges)].join(":");alive.add(key);
    if(!tiles.has(key))tiles.set(key,tile(x,z,size,n,edges));
   }
   for(const [key,m] of tiles)if(!alive.has(key)){

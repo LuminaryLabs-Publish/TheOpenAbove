@@ -1,5 +1,5 @@
 import {nearest,township,excitement} from "./districts.js";
-import {ground} from "./wilderness.js";
+import {mesas,ground} from "./wilderness.js";
 
 // Bake a bank of asynchronous voices and applause once per audio context.
 export function cheering(ctx,master){
@@ -21,7 +21,8 @@ export function cheering(ctx,master){
   source.start(0,i*.61);return {level,pan};
  });
  return (s,p)=>{
-  const groups=Math.abs(s.z-nearest(s.z).z)<210?township(s.z,ground).crowds:null;
+  const pair=mesas(s.x,s.z);
+  const groups=pair?pair.towns.find(t=>Math.abs(t.z-s.z)<210)?.crowds:Math.abs(s.z-nearest(s.z).z)<210?township(s.z,ground).crowds:null;
   pool.forEach(({level,pan},i)=>{
    const g=groups?.[i];let volume=0;
    if(g){
