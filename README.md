@@ -1,12 +1,12 @@
 # The Open Above
 
-[Fly from the summit](https://luminarylabs-publish.github.io/TheOpenAbove/)
+[Fly from the summit](https://luminarylabs-publish.github.io/TheOpenAbove/) · [Production spine](docs/PRODUCTION_SPINE.md)
 
 Select Play to sprint off the summit, dive and settle into a glide. When the prompt appears, move the mouse, drag on the open view or use WASD to take over. Press W to dive or hold Space for a tighter tuck. Release the tuck and pull up with S. Your speed pays for the climb. Freestyle scoring starts when control passes to you. The score and speed cap share an earned multiplier from ×1 to ×3. The game saves personal bests locally at the end of a flight.
 
 Hold F with S for an inside loop or W for an outside loop above 46 m/s. Hold Space as well for tucked flips. Q and E roll, A and D curve the path. Release the roll while holding F to hold a knife edge or inverted line. Complete another move within eight seconds to maintain the chain. Speed requires a dive. Repeated tricks give diminishing returns.
 
-Settings → Region → Town run starts on a tree-lined approach. Fly through the square and deploy C early for landing. Sky drop gives a long descent to practice high-speed chains. Touch controls include Freestyle and both rolls. Crowd volume is independent of master mute.
+Town run and Sky drop are implemented practice presets. Fly through the town square and deploy C early for landing, or use the sky drop to practice long high-speed chains. Touch controls include Freestyle and both rolls.
 
 | Input | Ground | Air |
 |---|---|---|
@@ -20,11 +20,9 @@ Settings → Region → Town run starts on a tree-lined approach. Fly through th
 | V | Change camera | Change camera |
 | Escape / R | Pause / reset | Pause / reset |
 
-Touch controls change with the pilot. Open Help for the controls or Settings for sound, graphics, motion, pilot, canopy, trim and weather. Both are available on the summit and from the pause menu (Escape or Pause). Choose Air start for immediate wingsuit flight or Paraglider for the slower thermal route above any of the twenty regions. R returns to the summit during flight. On impact R retries immediately and Escape returns home.
+Touch controls change between ground and flight. Open How to fly for the controls or Options for sensitivity, inverted pitch, mute, and reduced motion. Use World map to select another launch ledge. Select Suit colors from pause to customize the pilot.
 
-On touch, drag Look to orbit and tap View to switch camera. In Settings, Classic restores drag-to-look. Sensitivity and invert pitch apply to aim. Play, flight starts and Resume request mouse lock on desktop. Escape releases the mouse and pauses. If the browser declines lock, click the flight view to retry. Settings can disable lock. High and Balanced use terrain and cloud occlusion for sunlight, with a smaller light buffer on Balanced. Performance keeps regional materials and the long horizon while omitting the shadow map and shafts.
-
-Adaptive resolution adjusts only the WebGL drawing buffer during sustained slow frames. Turn it off in Settings for a fixed resolution cap. The interface remains at display resolution.
+On touch, drag Look to orbit and tap View to switch camera. Play, flight starts, and Resume request mouse lock on desktop. Escape releases the mouse and pauses. If lock is unavailable, drag to steer. Advanced tuning, equipment, weather and platform budgets live in `src/parasail/gameplay-config.json`, not in the player menu. Automatic resolution changes only the WebGL drawing buffer; the interface remains at display resolution.
 
 The active solver is in `src/parasail/traverse.js`. The intent adapter only supplies turn and pitch commands. Flight runs at 120 Hz. The camera, canopy rig and atmospheric renderer read that state without steering the body.
 
