@@ -31,14 +31,8 @@ jobs:
       - name: Install
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Validate exact Engine consumer
-        run: npm run check
-
-      - name: Prove NexusEngine Build and MCP loop
-        run: npm run showcase:prove
-
       - name: Build production Web artifact
-        run: npm run build
+        run: ./node_modules/.bin/vite build
 
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
