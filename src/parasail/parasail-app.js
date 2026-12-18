@@ -230,7 +230,7 @@ export function startParasail(){
     const suit=suitActive(flight),near=prefs.reduced?0:flight.near;
     const reach=flight.inflation;
     const wide=Math.max(14.65,10.5/camera.aspect);
-    const close=Math.max(3.55+intro*1.4,2.35/camera.aspect)-.53*near;
+    const close=Math.max(3.32+intro*1.4,2.35/camera.aspect)-.42*near;
     const speedBack=(reduced?0:.9)*THREE.MathUtils.smoothstep(flight.airspeed,40,135)*(1-reach);
     const distance=speedBack+close+(wide-close)*reach;
     viewDistance=dt?viewDistance+(distance-viewDistance)*(1-Math.exp(-6*dt)):distance;

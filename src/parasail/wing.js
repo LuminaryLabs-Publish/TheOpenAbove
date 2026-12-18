@@ -1,3 +1,4 @@
+import {scaleRoute} from "./world-scale.js";
 import {stridePose} from "./stride.js";
 import {flightGear} from "./gear.js";
 import {suitDeployment} from "./suit-forces.js";
@@ -23,7 +24,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
   palette[1].set(["#2a3c54","#602d42","#254e75","#403969","#244a40"][id%5]);
   if(id===0)for(const [i,hex] of Object.entries({1:0x202832,2:0x912e19,3:0x263344,4:0x526470,5:0xff7529,11:0x111d29}))palette[i].setHex(hex);
   const root=new THREE.Group(),rider=new THREE.Group();
-  root.add(rider);rider.scale.setScalar(1.2);
+  root.add(rider);rider.scale.setScalar(world?scaleRoute.pilotMeshScale:1.2);
   const shell=new THREE.MeshPhongMaterial({vertexColors:true,specular:0x8e9cac,shininess:36,emissive:0x111827});
   const defaultSuitColors=Object.freeze({
     body:"#"+palette[1].getHexString(),left:"#"+palette[4].getHexString(),right:"#"+palette[4].getHexString()
@@ -41,6 +42,15 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
       xyz.push(...extra.v.map(x=>x*.001));
       paint.push(...extra.c.flatMap(i=>palette[i].toArray()));
       slots.push(...extra.c);
+    }
+    if(world&&name==="Pilot"){
+      // Shape the padding and ribcage without moving rig joints or dye slots.
+      for(let i=0;i<xyz.length;i+=3){
+        const y=xyz[i+1],waist=Math.exp(-((y-.31)**2)/.038);
+        const shoulder=Math.exp(-((y-.72)**2)/.064);
+        xyz[i]*=1-.10*waist+.045*shoulder;
+        xyz[i+2]*=1-.12*waist-.07*shoulder;
+      }
     }
     geometry.setAttribute("position",new THREE.Float32BufferAttribute(xyz,3));
     geometry.setAttribute("color",new THREE.Float32BufferAttribute(paint,3));
@@ -74,7 +84,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
         lowest=Math.min(lowest,m[1]*p.getX(i)+m[5]*p.getY(i)+m[9]*p.getZ(i)+m[13]);
       }
     }
-    rider.position.y+=-1.04-lowest;
+    rider.position.y+=-scaleRoute.pilotGroundOffset-lowest;
   }
   const fabricPose=suitFabric(rider,arms,legs,palette);
   function setSuitColors(value){
@@ -231,7 +241,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     for(const [side,arm] of arms.entries()){
       const sign=side?1:-1;
       const brake=side?state.rightBrake:state.leftBrake;
-      const sweep=flying?(2.98-1.29*deployment+.15*sign*state.bank*(.4+.6*deployment)+.025*drift):1.03+.91*(1-reach)+.72*brake+.19*state.canopyCollapse;
+      const sweep=flying?(3.01-1.47*deployment+.21*sign*state.bank*(.4+.6*deployment)+.025*drift):1.03+.91*(1-reach)+.72*brake+.19*state.canopyCollapse;
       pose(arm,flying?.06+.1*sign*state.bank:-.08,.18*sign,-sign*sweep,"ZXY");
       arm.updateMatrix();
       if(!rig.visible)continue;

@@ -15,10 +15,16 @@
     "invertPitch": false,
     "speedLimit": 203,
     "flareDrag": 0.38,
+    "groundRun": {
+      "lowAcceleration": 9,
+      "strideAcceleration": 17
+    },
     "suit": {
       "maxSpeed": 154,
       "glideDrag": 0.00043,
       "tuckDrag": 0.00028,
+      "committedDiveDragScale": 0.62,
+      "committedDiveResponse": 1.26,
       "liftRate": 0.037,
       "inducedDrag": 0.0008,
       "pitchResponse": 12.5,

@@ -33,7 +33,12 @@ export function step(s,c,d=1/120){
  if(s.grounded){
   s.yaw+=c.turn*d*2.2;
   s.water=ground(s.x,s.z)===0;
-  s.speed=approach(s.speed,c.lift*(s.water?1.55:c.lift<0?2:c.brake?13:10),c.lift?12:26);
+  const target=c.lift*(s.water?1.55:c.lift<0?2:c.brake?13:10);
+  const run=config.flight.groundRun;
+  const progress=clamp(Math.abs(s.speed)/6);
+  const runup=run.lowAcceleration+(run.strideAcceleration-run.lowAcceleration)*progress*progress*(3-2*progress);
+  const driving=c.lift>0&&!c.automatic&&!s.water&&target>s.speed;
+  s.speed=approach(s.speed,target,driving?runup:c.lift?12:26);
   s.phase=advanceStride(s.phase,s.speed,d);
   s.vx=sin(s.yaw)*s.speed;s.vz=-cos(s.yaw)*s.speed;
   const x=s.x+s.vx*d,z=s.z+s.vz*d,h=ground(x,z)+1.04;

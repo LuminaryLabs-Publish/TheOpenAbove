@@ -3,7 +3,7 @@ import * as T from "three";
 import {treeGeometry} from "./grove.js";
 import {townView} from "./town-view.js";
 import {nearest,township} from "./districts.js";
-import {ground} from "./wilderness.js";
+import {ground,mesas} from "./wilderness.js";
 import {shape} from "./station-kit.js";
 import kit from "./settlement.json" with {type:"json"};
 import {objectAt,station,towers,spans} from "./habitat.js";
@@ -28,16 +28,26 @@ export function ecology(scene){
  const stone=new T.MeshLambertMaterial(),buildings=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});
  const matrix=new T.Matrix4(),color=new T.Color();
  const town=townView(scene),plateaus=plateauView(scene);
+ const focus=mesas(2304,-5400);
+ const inStand=(x,z)=>focus?.referenceRoute&&Math.abs(x-focus.x)<950&&Math.abs(z-focus.z)<1470;
+ const crownSeed=(o,lod)=>lod<2||lod===2&&o.referenceRoute?o.seed%3:0;
  function build(i,j,lod,groups=new Map()){
 
   const add=o=>{
    if(!o||lod>=3&&(o.kind!=="tree"||o.fallen))return;
-   const key=o.fallen?"log":o.kind==="tree"?"tree"+o.family+":"+lod+":"+(lod>1?0:o.seed%3):o.name;
+   const key=o.fallen?"log":o.kind==="tree"?"tree"+o.family+":"+lod+":"+crownSeed(o,lod)+":"+Number(!!o.referenceRoute):o.name;
    if(!groups.has(key))groups.set(key,[]);
    groups.get(key).push(o);
   };
   const stride=lod>=5?8:lod>=4?4:lod===3?2:1;
-  for(let x=i*8;x<i*8+8;x+=stride)for(let z=j*8;z<j*8+8;z+=stride)add(objectAt(x,z));
+  const reference=inStand(i*128+64,j*128+64);
+  for(let x=i*8;x<i*8+8;x+=stride)for(let z=j*8;z<j*8+8;z+=stride){
+   if(!reference||lod<3){add(objectAt(x,z));continue}
+   // Keep one real, dominant crown per subcell. Never mint render-only trees.
+   const first=objectAt(x,z),mid=stride/2,other=objectAt(x+mid,z+mid);
+   const tree=o=>o?.kind==="tree"&&!o.fallen;
+   add(tree(other)&&(!tree(first)||other.h>first.h*1.2)?other:first);
+  }
   const p=nearest(j*128);
   if(Math.abs(j*128-p.z)<560)for(const o of township(p.z,ground).trees){
    if(Math.floor(o.x/128)===i&&Math.floor(o.z/128)===j)add(o);
@@ -51,7 +61,7 @@ export function ecology(scene){
   if(anchor)node.position.set(Math.floor(anchor.x/512)*512,0,Math.floor(anchor.z/512)*512);
   for(const [name,list] of groups){
    const o=list[0],tree=o.kind==="tree"&&!o.fallen,home=list[0].kind==="house";
-   if(tree&&!models.has(name))models.set(name,treeGeometry(o.family,lod,lod>1?0:o.seed%3));
+   if(tree&&!models.has(name))models.set(name,treeGeometry(o.family,lod,crownSeed(o,lod),!!o.referenceRoute));
    if(o.fallen&&!models.has(name))models.set(name,new T.CylinderGeometry(.65,.65,2,7).rotateZ(1.5708).translate(0,.65,0));
    if(!models.has(name)){
     const g=home?shape(name,kit).clone():natureGeometry(name,0,tree);
@@ -112,7 +122,8 @@ export function ecology(scene){
    const nearest=Math.min(dx*dx+dz*dz,(dx-u)**2+(dz-v)**2);
    if(nearest>(4550/128)**2)continue;
    const d=128*Math.sqrt(nearest);
-   const lod=Math.max(height,d<210?0:d<435?1:d<940?2:d<1590?3:d<2800?4:5);
+   const reference=inStand(a*128+64,b*128+64);
+   const lod=Math.max(height,d<210?0:d<435?1:d<(reference?1140:940)?2:d<(reference?1810:1590)?3:d<2800?4:5);
    if(lod>=3){
     // Far tiers are stable world-grid samples, not camera-relative seed changes.
     if(lod===5&&(a%2!==0||b%2!==0))continue;

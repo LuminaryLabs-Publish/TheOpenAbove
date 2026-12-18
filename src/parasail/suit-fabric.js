@@ -57,7 +57,7 @@ export function suitFabric(rider,arms,legs,palette){
       const sign=i?1:-1;
       // Narrow padded tips integrate the gripped outer edge into the fabric.
       wrists[i].set(0,.59,0).applyMatrix4(arm.matrix);
-      wrists[i].x+=sign*(.025+.32*opening);
+      wrists[i].x+=sign*(.018+.17*opening);
       wrists[i].y-=.07*opening;
       ankles[i].set(0,-.39,0).applyMatrix4(shin.matrix).applyMatrix4(leg.matrix);
     }
@@ -83,7 +83,7 @@ export function suitFabric(rider,arms,legs,palette){
           // The leading edge stays on the tip. A swept, tapered trailing edge
           // pulls the membrane back into the leg instead of forming a rounded lobe.
           const sweep=v<.32?v/.32:(1-v)/.68;
-          const chord=sweep*u*u*opening;
+          const chord=sweep*u*u*opening*opening;
           point.x+=sign*chord*.19;
           point.y-=chord*.24;
           point.z+=chord*.035;

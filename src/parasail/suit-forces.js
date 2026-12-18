@@ -62,7 +62,10 @@ export function advanceSuit(s,w,{pull,tuck,flare,course,dt,loop}){
  const exposure=.55+.45*spread;
  const trim=clamp(9.81*Math.cos(path)/Math.max(1,p.liftRate*v*v*exposure),0,.17);
  const targetAttack=clamp(trim+(targetPath-path)*(tuck?.79:control<-.6?.65:.51),-.42,.42);
- const attack=spring(s.angleOfAttack??targetAttack,targetAttack,dt,p.pitchResponse);
+ const command=tuck?1:clamp((-control-.35)/.65,0,1);
+ const dive=command*command*(3-2*command)*Number(!flare&&!loop);
+ const attack=spring(s.angleOfAttack??targetAttack,targetAttack,dt,
+  p.pitchResponse*(1+dive*(p.committedDiveResponse-1)));
  const stall=1-.23*clamp((Math.abs(attack)-.32)/.10,0,1);
  const lift=clamp(p.liftRate*v*v*attack*exposure*stall,-145,165);
  const roll=clamp(-s.bank,-1,1)*p.rollAuthority;
@@ -74,7 +77,11 @@ export function advanceSuit(s,w,{pull,tuck,flare,course,dt,loop}){
        old[1]+up[1]*Math.cos(roll)*lift*dt/Math.max(9,v),
        old[2]+(up[2]*Math.cos(roll)+sin*Math.sin(roll))*lift*dt/Math.max(9,v));
  // Finite exposure to gusts; use local wind for angle/speed and never add it twice.
- const resistance=p.tuckDrag+(p.glideDrag-p.tuckDrag)*spread+p.inducedDrag*attack*attack*spread;
+ // Any gain comes from gravity: a committed descent presents less frontal area.
+ const descending=clamp((-Math.sin(path)-.2)/.63,0,1);
+ const cleanDive=dive*descending*descending*(3-2*descending);
+ const profile=p.tuckDrag+(p.glideDrag-p.tuckDrag)*spread;
+ const resistance=profile*(1-cleanDive*(1-p.committedDiveDragScale))+p.inducedDrag*attack*attack*spread;
  const drag=Math.min(v,dt*(v*v*resistance+(flare?config.flight.flareDrag*v:0)));
  const bonus=releaseImpulse(s,v,-y,control,tuck,!flare&&!loop&&!s.impact,dt);
  const k=Math.max(0,v-drag+bonus);

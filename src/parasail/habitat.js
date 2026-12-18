@@ -75,12 +75,15 @@ function place(i,j){
  }
  // Preserve the launch ledge, ski lift and open shoreline corridors.
  const grove=.68+.26*Math.sin(x/113+Math.cos(z/145))+.22*Math.cos(z/78+x/191);
- if(!summit&&y>5&&slope<.86&&y<regions[id][3]-60&&a<clamp(regions[id][4]*(grove+(hab?.groves??0)*.56))&&
+ const stand=pair?.referenceRoute
+  ?(.74+.26*Math.cos(z/168+x/214+.5*Math.sin(x/96)))*(1-Math.min(.42,slope*.45))
+  :1;
+ if(!summit&&y>5&&slope<.86&&y<regions[id][3]-60&&a<clamp(regions[id][4]*(grove+(hab?.groves??0)*.56)*stand)&&
     !(Math.abs(x)<50&&z> -3700&&z<0)&&!(x< -480&&x> -1560&&z> -1880&&z< -1250)){
   // Keep published rim launches clear on both sides, including the air runout.
   // This protects actual dimensions in the approach, not just map pins.
   const launchClearance=!!pair&&Math.abs(x-pair.x)<515&&Math.abs(z-pair.z)>340&&Math.abs(z-pair.z)<840;
-  return tree(id,x,y,z,r,b,slope,launchClearance);
+  return tree(id,x,y,z,r,b,slope,launchClearance,pair?.referenceRoute);
  }
  if(summit||a>.92||slope>.62&&a>.68){
   const size=summit?.6+b*1.7:1.2+b*3.5;

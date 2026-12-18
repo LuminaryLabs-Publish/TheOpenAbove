@@ -132,7 +132,13 @@ export function landscape(scene,airLight){
    accent.copy(A.accent).lerp(B.accent,k);
    tint.copy(A.grass).lerp(B.grass,k).lerp(accent,clamp(.68*patch*patch+shore))
      .lerp(stone,clamp((slope-.28)*.93)).lerp(snow,ice);
-   const habitat=valleyEcology(mesas(x,z),x,z);
+   const plateau=mesas(x,z),habitat=valleyEcology(plateau,x,z);
+   if(plateau?.referenceRoute){
+     const gravel=clamp((slope-.32)/.25)*clamp((.92-slope)/.28);
+     const strata=.58+.19*Math.sin(h/10.8+x/41+z/57)+.08*Math.sin(h/4.6+x/26);
+     tint.lerp(gravelTint,gravel*.33*(1-ice));
+     tint.multiplyScalar(1-clamp((slope-.64)/.74)*.17*strata*(1-ice));
+   }
    const wet=clamp(T.MathUtils.lerp(A.wet,B.wet,k)+(habitat?.bank??0)*.22);
    if(habitat){tint.lerp(bankTint,habitat.bank*.24*(1-ice));
      tint.lerp(gravelTint,habitat.path*.61);}

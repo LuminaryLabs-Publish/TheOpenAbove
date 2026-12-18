@@ -1,3 +1,5 @@
+import {ridgeShoulder} from "./world-scale.js";
+
 // Local terrain features shared by the sampler, scenery placement, and flight.
 const {abs,max,min,hypot,sin,cos}=Math;
 const clamp=(v,a=0,b=1)=>max(a,min(b,v));
@@ -51,6 +53,7 @@ export function valleySurface(p,x,z,h){
   +36*sin(local/135+.45)*ease((radius-340)/200)
   +11*sin(dx/43+local/75)*ease((radius-340)/180);
  h=lerp(h,ridge,envelope*.86*shoulder);
+ if(p.referenceRoute)h+=ridgeShoulder(dx,dz,p.phase);
  const cut=abs(z-channelZ(p,dx));
  const trough=bedY(p,dx)+.014*cut+max(0,cut-25)*.76;
  const walls=(1-ease((cut-158)/166))*(1-ease((s-480)/294));
@@ -61,6 +64,11 @@ export function valleySurface(p,x,z,h){
  const gap=(1-ease((s-45)/99))*(1-ease((a-401)/25));
  const underDeck=p.y-189*(1-ease((a-142)/286));
  h=lerp(h,min(h,underDeck),gap);
+ if(p.referenceRoute&&a>=480&&a<546){
+  // Join each end to the actual deck datum without raising the flight gap.
+  const tie=(1-ease((s-7)/17))*(1-ease((a-480)/66));
+  h=lerp(h,p.bridge.deck,tie);
+ }
  const road=roadFit(p,x,z);
  if(road && s>354) h=lerp(h,road.y,road.weight*road.edge*ease((s-354)/15));
  return h;

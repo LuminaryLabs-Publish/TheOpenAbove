@@ -68,10 +68,13 @@ export function townView(scene,local=false){
     const x=g.x-town.x+side*(i%3-1)*1.2,z=g.z-town.z+(Math.floor(i/3)-4)*1.6+(i%5===0&&!near?Math.sin(time)*.7:0);
     const bearing=Math.atan2(s.x-town.x-x,s.z-town.z-z);
     const yaw=d<500&&approach>-.85?bearing:-side*1.57;
-    const y=.16+(seat?-.25:0)+(s.reduced?0:Math.max(0,Math.sin(time*9))*.26*gain);
-    const h=.64+.13*Math.cos(i),shirt=[0xffca48,0xd33c36,0x3479b3,0xf0f2e8,0x219678][i%5];
+    const meters=town.referenceRoute?.91+.12*((i*11%19)/18):1;
+    const standing=town.referenceRoute?ground(town.x+x,town.z+z)-town.y+.01:.16;
+    const y=standing+(seat?-.25:0)+(s.reduced?0:Math.max(0,Math.sin(time*9))*.26*gain);
+    const h=.64+.13*Math.cos(i),shirt=(town.referenceRoute?
+      [0x555e49,0x98683d,0x425d76,0x938772,0x784f52]:[0xffca48,0xd33c36,0x3479b3,0xf0f2e8,0x219678])[i%5];
     const body=(dx,dy,w,l,tint,r=0,forward=0,heading=yaw)=>part(people,
-     x+Math.cos(yaw)*dx+Math.sin(yaw)*forward,y+dy,z-Math.sin(yaw)*dx+Math.cos(yaw)*forward,w,l,w,tint,r,heading);
+     x+Math.cos(yaw)*dx+Math.sin(yaw)*forward,y+dy*meters,z-Math.sin(yaw)*dx+Math.cos(yaw)*forward,w*meters,l*meters,w*meters,tint,r,heading);
     body(0,.66+h/2,.43,h,shirt);body(0,.85+h,.32,.36,i%2?0xad684a:0xfac484,0,.035,d<500?bearing:yaw);
     for(const dir of [-1,1]){
      const a=s.reduced?0:gain>0?2.38+.67*Math.sin(time*12):near&&dir>0?1.7:.12;
