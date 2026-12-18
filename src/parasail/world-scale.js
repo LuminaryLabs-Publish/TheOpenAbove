@@ -1,8 +1,9 @@
 // Meter-scale reference route. Keep the old summit, other cells and seed IDs intact.
 export const scaleRoute = Object.freeze({
   cell: "1:0",
-  bridgeHalfWidth: 5.6,
-  railOffset: 5.35,
+  bridgeHalfWidth: 12,
+  approachHalfWidth: 5.25,
+  railOffset: 11.75,
   railHeight: 1.15,
   pilotMeshScale: .94,
   pilotGroundOffset: 1.04

@@ -57,7 +57,8 @@ export function suitFabric(rider,arms,legs,palette){
       const sign=i?1:-1;
       // Narrow padded tips integrate the gripped outer edge into the fabric.
       wrists[i].set(0,.59,0).applyMatrix4(arm.matrix);
-      wrists[i].x+=sign*(.018+.17*opening);
+      // Add span late in deployment, not in a banked tuck.
+      wrists[i].x+=sign*(.018+.17*opening+.115*opening**4);
       wrists[i].y-=.07*opening;
       ankles[i].set(0,-.39,0).applyMatrix4(shin.matrix).applyMatrix4(leg.matrix);
     }

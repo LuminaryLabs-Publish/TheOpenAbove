@@ -66,7 +66,8 @@ export function valleySurface(p,x,z,h){
  h=lerp(h,min(h,underDeck),gap);
  if(p.referenceRoute&&a>=480&&a<546){
   // Join each end to the actual deck datum without raising the flight gap.
-  const tie=(1-ease((s-7)/17))*(1-ease((a-480)/66));
+  // Leave a whole contact-grid cell clear before lifting the approach.
+  const tie=(1-ease((s-7)/8))*ease((a-488)/12)*(1-ease((a-500)/46));
   h=lerp(h,p.bridge.deck,tie);
  }
  const road=roadFit(p,x,z);

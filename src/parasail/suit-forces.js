@@ -62,7 +62,8 @@ export function advanceSuit(s,w,{pull,tuck,flare,course,dt,loop}){
  const exposure=.55+.45*spread;
  const trim=clamp(9.81*Math.cos(path)/Math.max(1,p.liftRate*v*v*exposure),0,.17);
  const targetAttack=clamp(trim+(targetPath-path)*(tuck?.79:control<-.6?.65:.51),-.42,.42);
- const command=tuck?1:clamp((-control-.35)/.65,0,1);
+ // Preserve the spread-wing pitch line; extra acceleration belongs to the deliberate tuck.
+ const command=Number(tuck);
  const dive=command*command*(3-2*command)*Number(!flare&&!loop);
  const attack=spring(s.angleOfAttack??targetAttack,targetAttack,dt,
   p.pitchResponse*(1+dive*(p.committedDiveResponse-1)));

@@ -130,7 +130,7 @@ export function plateauView(scene){
     }
     for(const t of p.towns){
      const s=Math.sign(t.z-p.z);
-     roadStrip(t.x,p.z+s*480,t.x,t.z+s*257,scaleRoute.bridgeHalfWidth-.35,.14);
+     roadStrip(t.x,p.z+s*480,t.x,t.z+s*257,scaleRoute.approachHalfWidth,.14);
      for(const offset of [-198,-90,90,198]){
       const half=offset===s*90?accessStart:Math.sqrt(townRadius**2-(Math.abs(offset)+8)**2);
       roadStrip(t.x-half,t.z+offset,t.x+half,t.z+offset,3.5,.13);
