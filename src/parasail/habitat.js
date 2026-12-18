@@ -77,7 +77,10 @@ function place(i,j){
  const grove=.68+.26*Math.sin(x/113+Math.cos(z/145))+.22*Math.cos(z/78+x/191);
  if(!summit&&y>5&&slope<.86&&y<regions[id][3]-60&&a<clamp(regions[id][4]*(grove+(hab?.groves??0)*.56))&&
     !(Math.abs(x)<50&&z> -3700&&z<0)&&!(x< -480&&x> -1560&&z> -1880&&z< -1250)){
-  return tree(id,x,y,z,r,b,slope);
+  // Keep published rim launches clear on both sides, including the air runout.
+  // This protects actual dimensions in the approach, not just map pins.
+  const launchClearance=!!pair&&Math.abs(x-pair.x)<515&&Math.abs(z-pair.z)>340&&Math.abs(z-pair.z)<840;
+  return tree(id,x,y,z,r,b,slope,launchClearance);
  }
  if(summit||a>.92||slope>.62&&a>.68){
   const size=summit?.6+b*1.7:1.2+b*3.5;

@@ -47,7 +47,7 @@ export function step(s,c,d=1/120){
  }
  s.launch+=d;
  if(c.toggle){
-  clearDiveRelease(s);s.angleOfAttack=undefined;s.suitSpread=undefined;
+  clearDiveRelease(s);s.angleOfAttack=undefined;s.suitSpread=undefined;s.suitOpening=undefined;
   if(s.mode==="glide"||s.mode==="opening"){s.mode="wingsuit";s.serial++;s.inflation=0;s.canopyCollapse=0;s.launch=config.launch.launchAssistSeconds}
   else s.mode="opening";
  }

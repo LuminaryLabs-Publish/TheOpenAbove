@@ -37,13 +37,13 @@ export function slipstream(scene){
   serial=f.serial;
   if(t!==previous&&suit){
    const pace=range(f.airspeed,34,config.flight.suit.maxSpeed);
-   const burst=f.diveRelease?.strength??0,spread=f.suitSpread??(f.mode==="fall"?.18:1);
+   const burst=f.diveRelease?.strength??0,spread=f.suitOpening??(f.mode==="fall"?.09:.72);
    if(pace>0&&t-trailAt>=1/opts.trailRate){
     const l=lines[lh];
     l.at=t;l.wind.set(f.wind.x,f.wind.y,f.wind.z);
-    l.width=(.065+pace*.13)*(.5+spread*.5)*(1-.38*burst);
-    l.intensity=Math.min(.5,.11+pace*.26+burst*.22)*(.65+.35*spread);
-    for(const [i,arm] of rider.arms.entries())arm.localToWorld(l.tip[i].set(0,.58,0));
+    l.width=(.065+pace*.13)*(.37+spread*.63)*(1-.48*burst);
+    l.intensity=Math.min(.68,.10+pace*.26+burst*.39)*(.50+.50*spread);
+    for(let i=0;i<2;i++)rider.wingTipWorld(i,l.tip[i]);
     lh=(lh+1)%count;ls=Math.min(ls+1,count);trailAt=t;
    }
    if(pace>.16&&t-smokeAt>=1/opts.smokeRate){

@@ -120,8 +120,24 @@ h1 em{font-weight:950;color:#ffb45d;margin-left:.4em}
 <h2 id="pauseTitle">Paused</h2>
 <div class="pauseChoices"><button class="primary" id="resume" data-chute>Resume flight</button>
 <button id="pauseAtlas" data-chute>World map</button><button id="pauseOptions" data-chute>Options</button>
+<button id="pauseSuit" data-chute>Suit colors</button>
 <div class="pauseSecondary"><button id="pauseHelp" data-chute>Controls</button><button id="return" data-chute>Return to summit</button></div>
 </div></section>
+<section class="panel" id="suit" hidden role="dialog" aria-modal="true" aria-labelledby="suitTitle">
+<header class="optionsHead"><h2 id="suitTitle">Suit colors</h2><button id="suitBack">Back</button></header>
+<svg class="suit-preview" viewBox="0 0 220 120" aria-hidden="true">
+ <path data-suit-swatch="left" d="M101 32 21 44 8 58 33 68 61 83 100 83Z"/>
+ <path data-suit-swatch="right" d="M119 32 199 44 212 58 187 68 159 83 120 83Z"/>
+ <path data-suit-swatch="body" d="M98 8h24l7 10-3 14 7 12-4 34 14 25-9 10-24-22-24 22-9-10 14-25-4-34 7-12-3-14Z"/>
+ <path class="suit-preview-seams" d="m19 55 75-12M201 55l-75-12M99 39l-3 38 14 8 14-8-3-38M110 38v39"/>
+</svg>
+<div class="suit-swatches">
+ <label for="suitBody">Body <input id="suitBody" type="color" data-suit-color="body"></label>
+ <label for="suitLeft">Left wing <input id="suitLeft" type="color" data-suit-color="left"></label>
+ <label for="suitRight">Right wing <input id="suitRight" type="color" data-suit-color="right"></label>
+</div>
+<button id="suitReset" class="suit-reset">Reset colors</button>
+</section>
 <section class="panel" id="atlas" hidden role="dialog" aria-modal="true" aria-labelledby="atlasTitle">
 <div id="atlasPlot" tabindex="0" aria-label="Terrain map. Drag or use arrow keys to pan. Plus and minus zoom. Home goes to the summit."><canvas id="atlasCanvas" aria-hidden="true"></canvas><div id="atlasPins"></div></div>
 <header class="atlasHeader"><button id="atlasBack" aria-label="Close map" title="Close map">‹</button><h2 id="atlasTitle">World map</h2></header>

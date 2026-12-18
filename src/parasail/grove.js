@@ -21,17 +21,22 @@ export function treeGeometry(family,lod,seed){
   }
  }
  const at=(y,r=0,a=0)=>new T.Vector3(r*Math.cos(a)+.04*y*Math.sin(seed),y/ratio,r*Math.sin(a));
- const n=[9,5,3,3][lod],cone=family<5;
- if(lod<3)tube(at(-.09),at(.995),.18,0,n,bark);
+ const n=[9,6,5,4,4,3][lod],cone=family<5;
+ if(lod<4)tube(at(-.09),at(.995),.18,0,n,bark);
  if(!lod)for(let i=0;i<6;i++){
   tube(at(.09),at(-.012,.46,i*2.4),.095,0,5,bark);
   tube(at(.02,.159,i),at(base,.09,i+.2),.022,0,3,bark,.61);
  }
- if(cone||lod>=2){
-  const layers=lod>=2?1:lod?3:6;
+ if(lod>=4&&!cone){
+  // Lower and upper crown lobes preserve broadleaf identity at range.
+  for(const [y,w,h] of [[.57,.82,.26],[.71,1,.26],[.81,.64,.19]])
+   tube(at(y),at(Math.min(1,y+h)),w,0,n+1,leaf,.80+y*.27);
+ }else if(cone||lod>=2){
+  const layers=lod>=4?2:lod>=2?3:lod?4:6;
   for(let j=0;j<layers;j++){
    const f=j/layers,y=base+(1-base)*f;
-   tube(at(y),at(Math.min(1,y+(1-base)*(cone?2:1)/layers)),(1-f*.88)*(lod?.95:.8),0,n+1,leaf,.76+f*.55);
+   const peak=j===layers-1?1:Math.min(1,y+(1-base)*(cone?2:1)/layers);
+   tube(at(y),at(peak),(1-f*.88)*(lod?.95:.8),0,n+1,leaf,.76+f*.55);
    if(!lod)tube(at(y+.08),at(y),.45*(1-f),0,6,leaf,.56);
   }
  }
@@ -53,5 +58,7 @@ export function treeGeometry(family,lod,seed){
  }
  const g=new T.BufferGeometry();
  g.setAttribute("position",new T.Float32BufferAttribute(positions,3));
- g.setAttribute("color",new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;
+ g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+ g.setAttribute("treeSurface",new T.Float32BufferAttribute(new Float32Array(positions.length/3).fill(lod),1));
+ g.computeVertexNormals();return g;
 }

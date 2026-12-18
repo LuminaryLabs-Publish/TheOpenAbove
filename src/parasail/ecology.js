@@ -31,18 +31,18 @@ export function ecology(scene){
  function build(i,j,lod,groups=new Map()){
 
   const add=o=>{
-   if(!o||lod===3&&o.kind!=="tree")return;
-   const key=o.fallen?"log":o.kind==="tree"?"tree"+o.family+":"+lod+":"+(lod?0:o.seed%3):o.name;
+   if(!o||lod>=3&&(o.kind!=="tree"||o.fallen))return;
+   const key=o.fallen?"log":o.kind==="tree"?"tree"+o.family+":"+lod+":"+(lod>1?0:o.seed%3):o.name;
    if(!groups.has(key))groups.set(key,[]);
    groups.get(key).push(o);
   };
-  const stride=lod===3?4:1;
+  const stride=lod>=5?8:lod>=4?4:lod===3?2:1;
   for(let x=i*8;x<i*8+8;x+=stride)for(let z=j*8;z<j*8+8;z+=stride)add(objectAt(x,z));
   const p=nearest(j*128);
   if(Math.abs(j*128-p.z)<560)for(const o of township(p.z,ground).trees){
    if(Math.floor(o.x/128)===i&&Math.floor(o.z/128)===j)add(o);
   }
-  if(lod===3)return;
+  if(lod>=3)return;
   return pack(groups,lod);
  }
  function pack(groups,lod){
@@ -51,7 +51,7 @@ export function ecology(scene){
   if(anchor)node.position.set(Math.floor(anchor.x/512)*512,0,Math.floor(anchor.z/512)*512);
   for(const [name,list] of groups){
    const o=list[0],tree=o.kind==="tree"&&!o.fallen,home=list[0].kind==="house";
-   if(tree&&!models.has(name))models.set(name,treeGeometry(o.family,lod,lod?0:o.seed%3));
+   if(tree&&!models.has(name))models.set(name,treeGeometry(o.family,lod,lod>1?0:o.seed%3));
    if(o.fallen&&!models.has(name))models.set(name,new T.CylinderGeometry(.65,.65,2,7).rotateZ(1.5708).translate(0,.65,0));
    if(!models.has(name)){
     const g=home?shape(name,kit).clone():natureGeometry(name,0,tree);
@@ -61,9 +61,9 @@ export function ecology(scene){
     models.set(name,g);
    }
    const batch=new T.InstancedMesh(models.get(name),home?buildings:tree?leaves.material:stone,list.length);
-   list.forEach(({x,y,z,w,h,color:tint},k)=>{
+   list.forEach(({x,y,z,w,h,yaw,color:tint},k)=>{
     const buried=home||tree||o.fallen?0:.32;
-    if(tree)matrix.makeRotationY(x+z).scale(new T.Vector3(w,h,w));
+    if(tree)matrix.makeRotationY(yaw??x+z).scale(new T.Vector3(w,h,w));
     else matrix.makeScale(w,o.fallen?1:h*(1+buried),o.fallen?1:w);
     matrix.setPosition(x-node.position.x,y-h*buried,z-node.position.z);
     batch.setMatrixAt(k,matrix);
@@ -107,13 +107,17 @@ export function ecology(scene){
   }
   previous=key;predict(s,i,j,u,v);
   const alive=new Set(),rings=new Map();
-  for(let a=i-16;a<=i+16;a++)for(let b=j-16;b<=j+16;b++){
-   const d=128*Math.min(Math.hypot(a-i,b-j),Math.hypot(a-i-u,b-j-v));
-   if(d>2050)continue;
-   const lod=Math.max(height,d<190?0:d<370?1:d<805?2:3);
-   if(lod===3){
-    if(height===2&&d>1300)continue;
-    const key=Math.floor(a/4)+":"+Math.floor(b/4);
+  for(let a=i-36;a<=i+36;a++)for(let b=j-36;b<=j+36;b++){
+   const dx=a-i,dz=b-j;
+   const nearest=Math.min(dx*dx+dz*dz,(dx-u)**2+(dz-v)**2);
+   if(nearest>(4550/128)**2)continue;
+   const d=128*Math.sqrt(nearest);
+   const lod=Math.max(height,d<210?0:d<435?1:d<940?2:d<1590?3:d<2800?4:5);
+   if(lod>=3){
+    // Far tiers are stable world-grid samples, not camera-relative seed changes.
+    if(lod===5&&(a%2!==0||b%2!==0))continue;
+    const block=lod>=4?8:4;
+    const key=lod+":"+Math.floor(a/block)+":"+Math.floor(b/block);
     if(!rings.has(key))rings.set(key,[]);
     rings.get(key).push([a,b]);
     continue;
@@ -121,13 +125,14 @@ export function ecology(scene){
    const id=a+":"+b+":"+lod;alive.add(id);if(!chunks.has(id))chunks.set(id,build(a,b,lod));
   }
   // Reuse complete stands between cell crossings. Only rebuild the changing edges.
-  for(const cells of rings.values()){
-   const far="far"+cells.join(";");
+  for(const [band,cells] of rings){
+   const lod=Number(band.split(":")[0]);
+   const far="far"+band+":"+cells.join(";");
    alive.add(far);
    if(chunks.has(far))continue;
    const distant=new Map();
-   for(const [a,b] of cells)build(a,b,3,distant);
-   chunks.set(far,pack(distant,3));
+   for(const [a,b] of cells)build(a,b,lod,distant);
+   chunks.set(far,pack(distant,lod));
   }
   for(const [id,node] of chunks)if(!alive.has(id)){
    node.removeFromParent();node.children.forEach(m=>m.dispose());chunks.delete(id);

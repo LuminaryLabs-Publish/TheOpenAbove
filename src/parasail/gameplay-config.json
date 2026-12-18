@@ -34,7 +34,8 @@
         "minDescent": 32,
         "minAirspeed": 72,
         "pullThreshold": 0.42,
-        "deltaSpeed": 8.5
+        "deltaSpeed": 8.5,
+        "onsetBias": 0.22
       }
     },
     "lens": {

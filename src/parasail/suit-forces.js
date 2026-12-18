@@ -7,6 +7,14 @@ const unit=(x,y,z)=>{
 };
 const spring=(a,b,d,k)=>a+(b-a)*(1-Math.exp(-k*d));
 
+// The opening is visible deployment, not a separate scripted flight mode.
+export function suitDeployment(pull=0,tuck=false,bank=0){
+ const turn=clamp(Math.abs(bank),0,1);
+ if(tuck)return .09+.29*turn;
+ if(pull<0)return .72+.5*pull+.10*turn*(-pull);
+ return .72+.28*clamp(pull/p.burst.pullThreshold,0,1);
+}
+
 export function clearDiveRelease(s){
  if(!s.diveRelease)return;
  s.diveRelease.dive=0;s.diveRelease.age=p.burst.seconds;s.diveRelease.strength=0;
@@ -28,15 +36,24 @@ export function releaseImpulse(s,speed,sink,pull,tucked,eligible,dt){
  const before=1-q.age/cfg.seconds;
  q.age=Math.min(cfg.seconds,q.age+dt);
  const after=1-q.age/cfg.seconds;
- q.strength=after*after;
- return cfg.deltaSpeed*(before**3-after**3);
+ // Blend two normalized envelopes: same one-second impulse with a punchier onset.
+ const lead=cfg.onsetBias??0;
+ const remaining=t=>(1-lead)*t**3+lead*t**5;
+ q.strength=(1-lead)*after**2+lead*(5/3)*after**4;
+ q.strength/=1+lead*2/3;
+ return cfg.deltaSpeed*(remaining(before)-remaining(after));
 }
 
 // Air-relative suit forces. Lift is a rotation of the air vector, never thrust.
 export function advanceSuit(s,w,{pull,tuck,flare,course,dt,loop}){
  const x=s.vx-w.x,y=s.vy-w.y,z=s.vz-w.z;
  const v=Math.hypot(x,y,z),h=Math.hypot(x,z),path=Math.atan2(y,h);
- const control=clamp(pull??0,-1,1),spread=s.suitSpread=spring(s.suitSpread??1,tuck?.08:1,dt,9);
+ const control=clamp(pull??0,-1,1);
+ const opening=suitDeployment(control,tuck,s.bank);
+ s.suitOpening=spring(s.suitOpening??opening,opening,dt,tuck?12:15);
+ // Opening an edge for control produces a little more drag/authority, not positive pitch.
+ const tuckedArea=.08+.24*(opening-.09);
+ const spread=s.suitSpread=spring(s.suitSpread??1,tuck?tuckedArea:1,dt,9);
  // Trim offsets the component of gravity perpendicular to the air path.
  // Control requests an incidence correction, not a canned velocity or a climb.
  const targetPath=tuck?p.tuckPitch:control<0?

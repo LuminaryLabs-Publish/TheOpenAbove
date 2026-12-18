@@ -45,34 +45,45 @@ export function landscape(scene,airLight){
     "#include <begin_vertex>\nbedInfo=geology;worldP=(modelMatrix*vec4(position,1.)).xyz;");
    shader.fragmentShader="varying vec4 bedInfo; varying vec3 worldP; uniform sampler2D grain;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
     #include <color_fragment>
+    vec3 upWorld=normalize(inverseTransformDirection(vNormal,viewMatrix));
     vec2 uvRock=worldP.xz+worldP.y*vec2(.58,.73);
     float strata=texture2D(grain,uvRock*.00042).r+texture2D(grain,uvRock*.0032).r;
     float rangeM=length(cameraPosition-worldP);
-    float detail=rangeM<1700.?texture2D(grain,uvRock*.08).r+texture2D(grain,uvRock*.42).r:1.58;
+    float footprint=max(length(dFdx(uvRock)),length(dFdy(uvRock)));
+    float micro=(1.-smoothstep(.65,5.,footprint))*(1.-smoothstep(380.,2200.,rangeM));
+    float grains=texture2D(grain,uvRock*.08).r+texture2D(grain,uvRock*.42).r;
+    float detail=mix(1.58,grains,micro);
     float bed=worldP.y*bedInfo.x+worldP.x*.013+worldP.z*.009+strata*4.2;
     float layers=sin(bed)+.45*sin(3.1*bed)+.23*sin(7.6*bed);
-    float cliff=1.-smoothstep(.24,.67,abs(normalize(inverseTransformDirection(vNormal,viewMatrix)).y));
+    float cliff=1.-smoothstep(.24,.67,abs(upWorld.y));
     // Break up the distant forest floor with clustered, world-anchored crowns.
     float grove=texture2D(grain,worldP.xz*.000063).r;
-    float masses=smoothstep(1900.,2300.,rangeM)*(1.-smoothstep(7300.,8200.,rangeM));
+    float masses=smoothstep(2100.,4400.,rangeM)*(1.-smoothstep(8500.,19500.,rangeM));
     float crowns=texture2D(grain,worldP.xz*.00065).r;
     float wood=(1.+.23*masses)*bedInfo.w*smoothstep(.65,.93,grove*.65+crowns*.35)*smoothstep(75.,420.,length(cameraPosition-worldP));
     diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.58,.46)+.23*(crowns-.72),wood);
     float cracks=smoothstep(.73,.96,abs(sin(bed*.37+strata*.62)));
     float closeRock=1.-smoothstep(140.,1700.,length(cameraPosition-worldP));
-    float shelf=mix(.5,smoothstep(-.6,.94,layers+.28*detail),.42*closeRock*(1.-smoothstep(.6,3.,fwidth(bed))));
+    float structure=1.-smoothstep(1100.,7100.,rangeM);
+    float macroBed=sin(bed*.31)+.24*sin(bed*.71);
+    float fineShelf=smoothstep(-.6,.94,layers+.28*detail)*(1.-smoothstep(.6,3.,fwidth(bed)));
+    float broadShelf=smoothstep(-.66,.92,macroBed)*(1.-smoothstep(.9,5.,fwidth(bed*.31)));
+    float shelf=mix(.50,mix(broadShelf,fineShelf,closeRock),.44*structure);
     diffuseColor.rgb*=mix(vec3(.81,.85,.94),vec3(1.17,1.12,1.04),shelf*cliff+.42*(1.-cliff));
-    diffuseColor.rgb*=1.-.14*cracks*cliff*closeRock;
+    float occlusion=.11*cracks*cliff*closeRock+.09*(1.-broadShelf)*cliff*structure;
+    diffuseColor.rgb*=1.-occlusion;
     diffuseColor.rgb*=1.+cliff*layers*.055*(1.-smoothstep(220.,900.,length(cameraPosition-worldP)));
     diffuseColor.rgb*=clamp(.98+.57*(strata-1.58)+.42*(detail-1.58),.5,1.25);
    `);
    shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>",`
      #include <roughnessmap_fragment>
-     roughnessFactor=clamp(.92-.42*bedInfo.y-.25*bedInfo.z,.31,1.);
+     float dryGrain=(grains-1.58)*micro*.13;
+     roughnessFactor=clamp(.91-.34*bedInfo.y-.22*bedInfo.z+dryGrain,.29,1.);
    `).replace("#include <normal_fragment_maps>",`
      #include <normal_fragment_maps>
      vec3 bump=closeRock>0.?texture2D(grain,uvRock*.06).rgb-.5:vec3(0.);
-     normal=normalize(normal+closeRock*(bump.x-.29)*vec3(.48,.3,-.53)*(.25+cliff));
+     float reliefStrength=micro*mix(.13,.39,cliff)*(1.-bedInfo.z*.61);
+     normal=normalize(normal+(bump.x-.29)*vec3(.58,.24,-.59)*reliefStrength);
    `);
    airLight?.apply(shader,"worldP");
  };
@@ -158,7 +169,12 @@ export function landscape(scene,airLight){
   g.setAttribute("geology",new T.Float32BufferAttribute(geology,4));
   g.setAttribute("normal",new T.Float32BufferAttribute(normals,3));g.setIndex(index);
   const mesh=new T.Mesh(g,surface);mesh.position.set(u,0,v);
-  mesh.receiveShadow=size<=512;mesh.castShadow=size<=512;
+  mesh.receiveShadow=size<=2048;mesh.castShadow=size<=512;
+  if(mesh.castShadow){
+   g.computeBoundingBox();
+   const {min,max}=g.boundingBox;
+   mesh.userData.terrainBounds={min:[min.x+u,min.y,min.z+v],max:[max.x+u,max.y,max.z+v]};
+  }
   scene.add(mesh);return mesh;
  }
  let last="";
@@ -190,7 +206,11 @@ export function landscape(scene,airLight){
     const h=size/2;visit(x,z,h);visit(x+h,z,h);visit(x,z+h,h);visit(x+h,z+h,h);return;
    }
    // Retain the 64 m lattice under visible towns, including the coarse outer rings.
-   const n=size<=1024?16:d<=5200+size*.5?size/64:8,cell=size/n;
+   // Keep exposed valley faces in the 32 m lattice while the next ring uses 64 m.
+   // Powers of two share boundary vertices through the existing coarse/fine fan.
+   const nearValley=d<=2050+size*.5;
+   const n=size<=1024?16:nearValley?Math.min(64,size/32):
+     d<=6100+size*.5?size/64:d<13200+size*.5?16:8,cell=size/n;
    leaves.push({x,z,size,n,cell});
    for(const d of [0,size]){
     register(columns,x+d,z,cell,n);register(rows,z+d,x,cell,n);
@@ -228,6 +248,12 @@ export function landscape(scene,airLight){
    m.removeFromParent();m.geometry.dispose();m.children.forEach(c=>c.dispose());tiles.delete(key);
   }
  }
+ refresh.shadowCasters=intersects=>{
+  for(const mesh of tiles.values()){
+   const bounds=mesh.userData.terrainBounds;
+   if(bounds)mesh.castShadow=intersects(bounds);
+  }
+ };
  refresh.dispose=()=>grain.dispose();
  return refresh;
 }

@@ -1,5 +1,7 @@
 import {stridePose} from "./stride.js";
 import {flightGear} from "./gear.js";
+import {suitDeployment} from "./suit-forces.js";
+import {sanitizeSuitColors} from "./suit-colors.js";
 import {suitFabric} from "./suit-fabric.js";
 import {suitActive} from "./wingsuit.js";
 import kit from "./flight-kit.json" with {type:"json"};
@@ -23,20 +25,32 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
   const root=new THREE.Group(),rider=new THREE.Group();
   root.add(rider);rider.scale.setScalar(1.2);
   const shell=new THREE.MeshPhongMaterial({vertexColors:true,specular:0x8e9cac,shininess:36,emissive:0x111827});
+  const defaultSuitColors=Object.freeze({
+    body:"#"+palette[1].getHexString(),left:"#"+palette[4].getHexString(),right:"#"+palette[4].getHexString()
+  });
+  let suitColors={...defaultSuitColors};
+  const dyeParts=[],bodyDye=new THREE.Color(),dyed=new THREE.Color();
   function part(name){
     const {vertices,faces,colors,origin}=art.parts[name];
     const geometry=new THREE.BufferGeometry();
     const extra=name==="Pilot"?pilot.mesh:null;
     const xyz=vertices.map(x=>x*.0001),paint=colors.flatMap(i=>palette[i].toArray());
-    const indices=faces.slice();
+    const indices=faces.slice(),slots=colors.slice();
     if(extra){
       indices.push(...extra.f.map(i=>i+xyz.length/3));
       xyz.push(...extra.v.map(x=>x*.001));
       paint.push(...extra.c.flatMap(i=>palette[i].toArray()));
+      slots.push(...extra.c);
     }
     geometry.setAttribute("position",new THREE.Float32BufferAttribute(xyz,3));
     geometry.setAttribute("color",new THREE.Float32BufferAttribute(paint,3));
     geometry.setIndex(indices);geometry.computeVertexNormals();
+    // Mask cloth vertices; visor, boots, trim and hardware keep their own colors.
+    if(!name.startsWith("Shin")){
+      const mask=slots.map((slot,i)=>[1,2,3,4,11].includes(slot)&&
+        (name!=="Pilot"||xyz[i*3+1]<.88));
+      dyeParts.push({attribute:geometry.getAttribute("color"),paint,mask,slots});
+    }
     const mesh=new THREE.Mesh(geometry,shell);
     mesh.position.fromArray(origin);mesh.name=name;
     return mesh;
@@ -63,6 +77,25 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     rider.position.y+=-1.04-lowest;
   }
   const fabricPose=suitFabric(rider,arms,legs,palette);
+  function setSuitColors(value){
+    const next=sanitizeSuitColors(value,defaultSuitColors);
+    if(next.body!==suitColors.body){
+      bodyDye.set(next.body);
+      for(const {attribute,paint,mask,slots} of dyeParts){
+        for(let i=0;i<mask.length;i++)if(mask[i]){
+          if(next.body===defaultSuitColors.body)attribute.setXYZ(i,paint[i*3],paint[i*3+1],paint[i*3+2]);
+          else{
+            dyed.copy(bodyDye).multiplyScalar(slots[i]===1?.82:slots[i]===11?.65:1.14);
+            attribute.setXYZ(i,dyed.r,dyed.g,dyed.b);
+          }
+        }
+        attribute.needsUpdate=true;
+      }
+    }
+    fabricPose.recolor(next);
+    suitColors=next;
+  }
+  fabricPose.recolor(suitColors);
   flightGear(rider,arms,legs);
   rider.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
   wing.castShadow=true;
@@ -148,6 +181,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     frame++;equipment(state);
     const free=state.mode==="fall",opening=state.mode==="opening";
     const flying=suitActive(state);
+    const deployment=flying?(state.suitOpening??suitDeployment(state.pullBack,free,state.bank)):0;
     const reach=state.inflation??1;
     rig.visible=wing.visible=reach>0;
     wing.material.color.set(state.serial%2?"#b6ffff":"#ffffff");
@@ -177,7 +211,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     wing.material.emissiveIntensity=.21+.16*state.pressure;
     for(const [i,leg] of legs.entries()){
       const sign=i?1:-1;
-      pose(leg,flying?.05+.045*sign*drift:1.2*reach+.09*sign*drift+.19*state.pitch,sign*.05,sign*(flying?(free?.14:.41):.1));
+      pose(leg,flying?.05+.045*sign*drift:1.2*reach+.09*sign*drift+.19*state.pitch,sign*.05,sign*(flying?(.14+.37*deployment):.1));
       leg.children[0].rotation.x=flying?.16-.08*sign*state.bank:-.83*reach+.09*sign*drift;
     }
     gust=.024+.085*(1-state.pressure)+.012*Math.min(6,Math.abs(state.wind?.updraft??0));
@@ -197,7 +231,7 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
     for(const [side,arm] of arms.entries()){
       const sign=side?1:-1;
       const brake=side?state.rightBrake:state.leftBrake;
-      const sweep=flying?(free?2.9:1.83+.14*sign*state.bank+.08*sign*(state.lean||0)+.035*drift):1.03+.91*(1-reach)+.72*brake+.19*state.canopyCollapse;
+      const sweep=flying?(2.98-1.29*deployment+.15*sign*state.bank*(.4+.6*deployment)+.025*drift):1.03+.91*(1-reach)+.72*brake+.19*state.canopyCollapse;
       pose(arm,flying?.06+.1*sign*state.bank:-.08,.18*sign,-sign*sweep,"ZXY");
       arm.updateMatrix();
       if(!rig.visible)continue;
@@ -228,10 +262,23 @@ export function createCanopyRider(seed=Number(new URLSearchParams(globalThis.loc
       rider.position.set(gait.shift,0,0);
       if(!state.water){plantBoots();rider.position.y+=gait.clearance}
     }
-    fabricPose(state,flying);
+    fabricPose.update(state,flying,deployment);
     lines.needsUpdate=true;
   }
-  return {root,arms,update,castoffs,dispose(){
+  function outfitFrame(stacked){
+    rider.updateWorldMatrix(true,true);
+    const bounds=new THREE.Box3();
+    rider.traverseVisible(mesh=>{
+      if(!mesh.isMesh)return;
+      mesh.geometry.computeBoundingBox();
+      bounds.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
+    });
+    const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+    const dorsal=new THREE.Vector3(0,0,1).transformDirection(rider.matrixWorld);
+    const lateral=new THREE.Vector3(1,0,0).transformDirection(rider.matrixWorld);
+    return {center,size,dorsal,lateral,up:new THREE.Vector3(0,1,0).transformDirection(rider.matrixWorld),stacked};
+  }
+  return {root,arms,update,castoffs,defaultSuitColors,setSuitColors,outfitFrame,wingTipWorld:fabricPose.wingTipWorld,dispose(){
     root.removeFromParent();
     wing.material.map.dispose();
     for(const m of pool){m.removeFromParent();m.geometry.dispose();m.material.dispose()}

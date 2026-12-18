@@ -13,9 +13,10 @@ for(const [name,forms] of Object.entries(models)){
     for(let k=0;k<geo.attributes.normal.count;k++)assert.ok(Math.hypot(...geo.attributes.normal.array.slice(k*3,k*3+3))>.99,name);
   }
 }
-const shader={vertexShader:'#include <begin_vertex>',uniforms:{}};
+const shader={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>',uniforms:{}};
 const {material,wind}=foliage({value:1});
 material.onBeforeCompile(shader);
 assert.equal(shader.uniforms.breeze,wind);
 assert.match(shader.vertexShader,/instanceMatrix/);
+assert.match(shader.fragmentShader,/treeCoverage.*treeDither.*discard/);
 console.log('Checked 200 forms and wind shader injection');

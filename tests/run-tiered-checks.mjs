@@ -3,10 +3,13 @@ import { spawnSync } from "node:child_process";
 const suites = [
   "tests/summit.mjs",
   "tests/suit-aerodynamics.mjs",
+  "tests/wing-deployment.mjs",
+  "tests/suit-colors.mjs",
   "tests/stride.mjs",
   "tests/world-atlas.mjs",
   "tests/atlas-relief.mjs",
   "tests/pause-camera.mjs",
+  "tests/terrain-visual-policy.mjs",
   "tests/freestyle.mjs",
   "tests/plateaus.mjs",
   "tests/flight-intent.mjs",
