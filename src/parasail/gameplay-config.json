@@ -1,0 +1,62 @@
+{
+  "launch": {
+    "mode": "summit",
+    "region": 0,
+    "runCueSeconds": 0.36,
+    "launchAssistSeconds": 2.1,
+    "handoffSeconds": 2.8
+  },
+  "flight": {
+    "steering": "aim",
+    "pointerLock": true,
+    "sensitivity": 1,
+    "mouseGain": 0.0045,
+    "touchGain": 1.8,
+    "invertPitch": false,
+    "speedLimit": 203,
+    "diveGravity": 7,
+    "tuckGravity": 9,
+    "flareDrag": 0.38
+  },
+  "equipment": {
+    "pilot": null,
+    "wing": null,
+    "trim": 0
+  },
+  "world": {
+    "weather": "auto"
+  },
+  "display": {
+    "maxPixelRatio": 1.6,
+    "adaptiveResolution": true
+  },
+  "audio": {
+    "crowd": 0.8,
+    "wind": 0.8,
+    "harness": 0.68,
+    "music": 0,
+    "vario": 0,
+    "fabric": 0.63
+  },
+  "atlas": {
+    "previewSamples": 80,
+    "samples": [
+      384,
+      336,
+      288,
+      240,
+      208
+    ],
+    "maxPixels": 2300000,
+    "frameBudgetMs": 6
+  },
+  "scoring": {
+    "maxMultiplier": 3,
+    "comboGraceSeconds": 8,
+    "decayPerSecond": 0.12
+  },
+  "pause": {
+    "enterMs": 920,
+    "exitMs": 480
+  }
+}

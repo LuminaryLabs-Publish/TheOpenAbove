@@ -1,8 +1,9 @@
-// Pass a running Vite preview URL or the published game. No private simulation hooks.
+// Practice starts use isolated build-time fixtures, not player-facing controls.
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {regions} from "../src/parasail/wilderness.js";
-import {writeFileSync} from "node:fs";
+import {configFixture} from "./browser-config-fixture.mjs";
+let fixture;
 const browser=await chromium.launch({executablePath:process.env.NEXUS_CHROMIUM_EXECUTABLE||undefined,
   args:["--enable-webgl","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
@@ -10,18 +11,16 @@ try{
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   page.on("console",e=>{if(e.type()==="error")errors.push(e.text())});
-  await page.goto(process.argv[2]||"http://127.0.0.1:4173/TheOpenAbove/");
-  await page.waitForFunction(()=>window.GameHost?.getState().render.frame>0,null,{timeout:60000});
   const state=()=>page.evaluate(()=>GameHost.getState());
-  const select=async(id,glide=false)=>page.evaluate(({id,glide})=>{
-    const $=id=>document.getElementById(id);
-    const s=GameHost.getState();
-    if(s.stage==="home")$("options").click();
-    else {$("settings").click();$("pauseOptions").click()}
-    $("region").value=String(id);
-    $(glide?"paraglider":"airdrop").click();
-    return GameHost.getState();
-  },{id,glide});
+  const select=async(id,glide=false)=>{
+    const prior=fixture;
+    fixture=await configFixture({launch:{mode:glide?"paraglider":"air",region:id},flight:{pointerLock:false}});
+    await page.goto(fixture.url);
+    if(prior)await prior.close();
+    await page.waitForFunction(()=>window.GameHost?.getState().stage==="home");
+    await page.click("#play");
+    return state();
+  };
   await select(0);
   await page.mouse.move(250,160);
   await page.mouse.down({button:"right"});
@@ -53,18 +52,10 @@ try{
       assert.equal(current.flight.mode,glide?"glide":"wingsuit");
       assert.ok(current.render.triangles>1000);
       if(!glide&&process.env.FLIGHT_FRAMES){
-        const encoded=await page.evaluate(()=>{
-          const el=document.getElementById("game");
-          document.getElementById("settings").click();
-          document.getElementById("quality").dispatchEvent(new Event("change"));
-          const img=el.toDataURL("image/jpeg",.9);
-          document.getElementById("resume").click();
-          return img.split(",")[1];
-        });
-        writeFileSync(process.env.FLIGHT_FRAMES+"/"+id+".jpg",Buffer.from(encoded,"base64"));
+        await page.screenshot({path:process.env.FLIGHT_FRAMES+"/"+id+".jpg"});
       }
     }
     console.log(region,"OK");
   }
   assert.deepEqual(errors,[]);
-}finally{await browser.close()}
+}finally{await browser.close();await fixture?.close()}

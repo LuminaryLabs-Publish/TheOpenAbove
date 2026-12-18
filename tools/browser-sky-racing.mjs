@@ -2,10 +2,12 @@ import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
+import { configFixture } from "./browser-config-fixture.mjs";
+import { regions } from "../src/parasail/wilderness.js";
 
 const base="http://127.0.0.1:4173/TheOpenAbove/";
 const server=spawn("./node_modules/.bin/vite",
-  ["preview","--host","127.0.0.1","--port","4173","--strictPort"],
+  ["preview","--host","127.0.0.1","--port","4173","--strictPort",...(process.env.OPEN_ABOVE_PREVIEW_DIR?["--outDir",process.env.OPEN_ABOVE_PREVIEW_DIR]:[])],
   {stdio:["ignore","pipe","pipe"]});
 let output="";
 server.stdout.on("data",data=>{output+=data.toString();});
@@ -54,7 +56,9 @@ try {
   assert.equal((await state()).flight.speed,0);
   await page.click("#help");assert.ok(await page.isVisible("#guide"));
   await page.keyboard.press("Escape");
-  await page.click("#options");await page.selectOption("#quality","1");
+  await page.click("#options");
+  assert.equal(await page.locator("#preferences input").count(),4);
+  assert.equal(await page.locator("#preferences select").count(),0);
   await page.click("#mute");await page.click("#motion");await page.click("#prefsBack");
   await page.click("#play");await flyFor(1);
   assert.ok((await state()).flight.speed>0);
@@ -99,21 +103,23 @@ try {
   await page.keyboard.press("v");assert.ok((await state()).render.helmet);
   await page.keyboard.press("Escape");assert.ok((await state()).paused);
   await page.click("#pauseOptions");
-  await page.selectOption("#pilot",{label:"Alpine"});
-  await page.selectOption("#trim",{label:"Lagoon"});
-  await page.selectOption("#wing",{label:"Cirrus"});
-  await page.selectOption("#region",{label:"Fjords"});
-  await page.click("#weather");
-  await page.click("#paraglider");await flyFor(.25);
-  const fjord=await state();
-  assert.equal(fjord.terrain.region,"Fjords");
-  assert.equal(fjord.flight.mode,"glide");
-  await page.keyboard.press("Escape");
-  await page.click("#pauseOptions");
-  await page.selectOption("#region",{label:"Storm peaks"});
-  await page.click("#weather");await page.click("#airdrop");await flyFor(.3);
-  assert.equal((await state()).terrain.region,"Storm peaks");
-  await page.keyboard.press("Escape");
+  await page.click("#prefsBack");
+  for(const [regionName,mode,weather] of [["Fjords","paraglider","clear"],["Storm peaks","air","storm"]]){
+    const region=regions.findIndex(([name])=>name===regionName);
+    assert.ok(region>=0);
+    const fixture=await configFixture({launch:{mode,region},world:{weather},equipment:{pilot:1,wing:1,trim:3}});
+    const practice=await browser.newPage({viewport:{width:900,height:580}});
+    try{
+      practice.on("pageerror",error=>errors.push(String(error?.stack||error)));
+      await practice.goto(fixture.url);
+      await practice.waitForFunction(()=>window.GameHost?.getState?.().stage==="home");
+      await practice.click("#play");
+      await practice.waitForFunction(()=>GameHost.getState().flight.elapsed>.25);
+      const sample=await practice.evaluate(()=>GameHost.getState());
+      assert.equal(sample.terrain.region,regionName);
+      assert.equal(sample.flight.mode,mode==="paraglider"?"glide":"wingsuit");
+    }finally{await practice.close();await fixture.close()}
+  }
   await page.click("#return");assert.ok((await state()).flight.grounded);
   await page.setViewportSize({width:390,height:800});
   await page.click("#play");

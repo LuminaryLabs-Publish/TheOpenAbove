@@ -1,3 +1,7 @@
+import "./canopy-ui.css";
+import {dressChuteButtons} from "./chute-icon.js";
+import {createWorldMap} from "./world-map.js";
+import {ledgeBody} from "./ledge-catalog.js";
 import {session,practice} from "./freestyle.js";
 import {scoreboard} from "./scoreboard.js";
 import {atmosphere} from "./atmosphere.js";
@@ -5,8 +9,9 @@ import {streamers} from "./streamers.js";
 import {flightIntent} from "../domains/parasailing/flight-intent.js";
 import {contact} from "./habitat.js";
 import {flightFov,chaseArm} from "./flight-view.js";
+import {pauseCamera} from "./pause-camera.js";
 import {launchInput,readyToFly,hasFlightInput} from "./launch.js";
-import kit from "./flight-kit.json" with {type:"json"};
+import config from "./gameplay-config.json" with {type:"json"};
 import {weather} from "./ecology.js";
 import {air as windAt,ground,height as terrainHeight,regions,district} from "./wilderness.js";
 import {spawn,step,airStart} from "./traverse.js";
@@ -105,8 +110,9 @@ function controls(active){
   }};
 }
 export function startParasail(){
+  dressChuteButtons(document);
   const renderer=new THREE.WebGLRenderer({canvas:$("game"),antialias:true,powerPreference:"high-performance"});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,config.display.maxPixelRatio));
   renderer.setSize(innerWidth,innerHeight,false);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -116,14 +122,21 @@ export function startParasail(){
   scene.fog=new THREE.FogExp2("#9cb8bb",.000145);
   const lens=flightFov();
   const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.4,47000);
+  const pauseShot=pauseCamera(config.pause,ground,contact);
+  let pauseHeld=false,shownCamera=camera;
+  const renderWorld=(view,pausedCamera=false)=>{
+    canopy.root.visible=pausedCamera||!helmet;
+    shownCamera=view;sky.position.copy(view.position);
+    airLight.render(renderer,view);renderer.render(scene,view);
+  };
   const light=new THREE.DirectionalLight("#ffe0b2",2.75);light.position.set(-2200,4500,-2500);
   const fill=new THREE.HemisphereLight("#c1e1ff","#a17b69",1.85);
   scene.add(light,light.target,fill);
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   light.castShadow=true;
-  const atlas=innerWidth<800?512:1024;
-  light.shadow.mapSize.set(atlas,atlas);
+  const shadowAtlas=innerWidth<800?512:1024;
+  light.shadow.mapSize.set(shadowAtlas,shadowAtlas);
   Object.assign(light.shadow.camera,{left:-125,right:125,top:125,bottom:-125,near:1,far:1600});
   light.shadow.camera.updateProjectionMatrix();
   light.shadow.normalBias=.14;light.shadow.bias=-.00016;
@@ -135,17 +148,18 @@ export function startParasail(){
   const tint=new THREE.Color(),sun={value:0};
   const sky=airLight.sky;
   const world={windAt,ground};
-  let canopy=createCanopyRider(undefined,undefined,0,world);scene.add(canopy.root);
+  const {pilot,wing,trim}=config.equipment;
+  let canopy=createCanopyRider(pilot==null?undefined:pilot*5+trim,wing==null?undefined:wing*5+trim,0,world);scene.add(canopy.root);
   const currents=streamers(scene),ribbons=createWindStreaks(scene),wake=slipstream(scene),audio=flightSound();
   const board=scoreboard(),acroCamera=new THREE.Quaternion(),acroArm=new THREE.Vector3();
   let run=session(),blend=0;
-  const prefs={crowd:.8,wind:.8,harness:.68,music:0,vario:0,fabric:.63,look:true,reduced:matchMedia("(prefers-reduced-motion:reduce)").matches};
+  const prefs={...config.audio,look:true,mute:false,reduced:matchMedia("(prefers-reduced-motion:reduce)").matches};
   let flight=spawn(),paused=false,disposed=false,frame=0,last=performance.now(),acc=0;
   let yawView=0,viewDistance=4,orbit=0,vertical=0,helmet=false;
-  let crashTime=0,stage="home",panel="",previousFocus=null;
+  let crashTime=0,stage="home",panel="",previousFocus=null,launchLedge=null,mapFrom="";
   const input=controls(()=>!paused&&stage!=="home"&&stage!=="impact");
   const touchScreen=matchMedia("(pointer:coarse),(max-width:700px)");
-  let weatherMode=0;
+  const weatherMode=({auto:0,clear:1,storm:2})[config.world.weather]??0;
   const look=new THREE.Vector3(),arm=chaseArm(ground,contact),loopArm=chaseArm(ground,contact),intent=flightIntent();
   let looking=false,drag=null,lastPointer=null,steered=false;
   const manual=()=>!paused&&(stage==="guide"||stage==="free");
@@ -153,7 +167,7 @@ export function startParasail(){
   const inFlight=()=>!paused&&!disposed&&stage!=="home"&&stage!=="impact";
   function lockMouse(){
     // The initiating pointer determines capture, independent of window width.
-    if(!inFlight()||pointerType!=="mouse"||!$("capture").checked||document.pointerLockElement||
+    if(!inFlight()||readyAtLedge()||pointerType!=="mouse"||!config.flight.pointerLock||document.pointerLockElement||
        pendingLock||!canvas.requestPointerLock||navigator.userActivation?.isActive===false)return;
     pendingLock=true;
     try{canvas.requestPointerLock()?.catch(()=>{pendingLock=false})}
@@ -174,7 +188,7 @@ export function startParasail(){
     scene.fog.density=haze(area)*(1-mix)+haze(nextArea)*mix+storm*.00012;
     const skyTone=id=>[3,5,7,12,17].includes(id)?0xefd6b0:[14,19].includes(id)?0x9baaba:0xc9dce7;
     scene.fog.color.set(skyTone(area)).lerp(tint.set(skyTone(nextArea)),mix);
-    const quality=Number($("quality").value);
+    const quality=config.display.maxPixelRatio;
     airLight.update(flight,storm,sun.value,quality,mist);
     light.target.position.set(Math.round(flight.x),Math.round(flight.y),Math.round(flight.z));
     light.position.set(-.5,sun.value,-.866).multiplyScalar(700).add(light.target.position);
@@ -243,7 +257,6 @@ export function startParasail(){
       camera.quaternion.slerp(q,blend);
     }
     board.render({...run.state,speed:flight.airspeed},manual()&&!flight.grounded);
-    sky.position.copy(camera.position);
     camera.fov=lens(reduced?0:flight.airspeed,dt,reduced||!started);
     camera.updateProjectionMatrix();
     for(const zone of layers){
@@ -254,10 +267,11 @@ export function startParasail(){
     clouds.update(flight.elapsed,reduced,mist);
     ribbons.update(flight,()=>true,reduced);
     currents(flight,camera,reduced);
-    airLight.render(renderer,camera);
-    renderer.render(scene,camera);
+    const view=pauseShot.returnFrame(camera,flight,performance.now(),prefs.reduced);
+    renderWorld(view,view!==camera);
     if(stage==="launch"&&flight.elapsed>.36)$("home").hidden=true;
-    const label=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
+    const label=(id,t)=>{const node=$(id).querySelector(".chute-label")??$(id);if(node.textContent!==t)node.textContent=t};
+    $("ledgeTakeoff").hidden=!readyAtLedge();
     label("up",flight.grounded?"Run":"Pull");label("dive",flight.grounded?"Jump":flight.inflation?"Fold":"Dive");
     label("brake",flight.grounded?"Sprint":"Flare");
     $("cut").toggleAttribute("data-view",flight.grounded);
@@ -265,11 +279,37 @@ export function startParasail(){
   }
   const canvas=$("game"),listeners=new AbortController();
   const on=(el,name,fn,capture=false)=>el.addEventListener(name,fn,{capture,signal:listeners.signal});
+  const atlas=createWorldMap({getPosition:()=>flight,onVisit:visitLedge,signal:listeners.signal});
+  function openAtlas(){
+    if(panel==="atlas")return closeAtlas();
+    previousFocus=document.activeElement;
+    mapFrom=panel;show("atlas");atlas.open();$("atlasPlot").focus({preventScroll:true});
+  }
+  function closeAtlas(){
+    const next=mapFrom;mapFrom="";
+    show(next);
+    if(stage==="impact")$("lossAtlas").focus({preventScroll:true});
+  }
+  function readyAtLedge(){
+    return !!(launchLedge&&flight.grounded&&stage==="free"&&Math.abs(flight.speed)<.1&&
+      Math.hypot(flight.x-launchLedge.x,flight.z-launchLedge.z)<1);
+  }
+  function visitLedge(ledge){
+    // Going to a different start abandons the current run, never banks points.
+    restart(ledgeBody(ledge),ledge);
+  }
+  function takeoff(ledge=launchLedge){
+    stage="launch";launchLedge=ledge;run=session();blend=0;
+    flight=ledge?ledgeBody(ledge):spawn();acc=0;last=performance.now();show("");
+  }
+  for(const id of ["homeAtlas","flightAtlas","lossAtlas","pauseAtlas"])$(id).onclick=openAtlas;
+  $("atlasBack").onclick=closeAtlas;
+  $("ledgeTakeoff").onclick=()=>{if(readyAtLedge())takeoff()};
   // Sustained missed frames reduce fill cost only. Keep simulation, UI, lens
   // and world range intact. Require headroom before increasing resolution.
   let cost=0,samples=0,scale=1;
   function tune(dt){
-    if(!$("adaptive").checked||dt<=0)return;
+    if(!config.display.adaptiveResolution||dt<=0)return;
     cost+=dt;samples++;
     if(samples<10)return;
     const average=cost/samples;
@@ -278,7 +318,7 @@ export function startParasail(){
       average<.019?Math.min(1,scale+.05):scale;
     if(Math.abs(next-scale)<.01)return;
     scale=next;
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,Number($("quality").value))*scale);
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,config.display.maxPixelRatio)*scale);
   }
   function resize(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
@@ -289,8 +329,11 @@ export function startParasail(){
     $("performanceBar").hidden=!manual()||flight.grounded;
     const home=stage==="home",launch=stage==="launch",guide=stage==="guide"&&!paused;
     $("sheet").hidden=!paused;
-    $("loss").hidden=stage!=="impact";
-    for(const name of ["menu","guide","preferences"])$(name).hidden=panel!==name;
+    document.body.classList.toggle("ui-paused",paused);
+    $("loss").hidden=stage!=="impact"||paused;
+    $("ledgeActions").hidden=paused||home||launch||stage==="impact";
+    $("ledgeTakeoff").hidden=!readyAtLedge();
+    for(const name of ["menu","guide","preferences","atlas"])$(name).hidden=panel!==name;
     $("home").inert=paused||!home;
     $("home").classList.toggle("leaving",launch);
     $("home").hidden=!home&&!(launch&&flight.elapsed<.36);
@@ -301,6 +344,15 @@ export function startParasail(){
   }
   function show(next){
     input.clear();clearAim();
+    if(panel==="atlas"&&next!=="atlas")atlas.close();
+    if(next==="menu"&&!pauseHeld&&stage!=="home"&&stage!=="impact"){
+      pauseHeld=true;
+      const now=performance.now();
+      pauseShot.begin(shownCamera,flight,now);
+      renderWorld(pauseShot.pausedFrame(camera,now,prefs.reduced),true);
+    }else if(!next&&pauseHeld){
+      pauseHeld=false;pauseShot.resume(performance.now(),prefs.reduced);
+    }
     panel=next;syncUI();
     audio.active(!paused&&stage!=="home"&&stage!=="impact",prefs);
     if(paused){$(panel).scrollTop=0;$(panel).querySelector("button").focus({preventScroll:true})}
@@ -308,12 +360,21 @@ export function startParasail(){
     else {canvas.focus();lockMouse()}
   }
   function back(){
+    if(panel==="atlas"){closeAtlas();return}
     if(!panel){if(stage!=="home")show("menu");return}
     show(panel==="menu"||stage==="home"?"":"menu");
   }
   function play(){
     if(stage!=="home"||paused)return;
-    stage="launch";run=session();blend=0;flight=spawn();acc=0;last=performance.now();show("");
+    const {mode,region}=config.launch;
+    if(mode==="summit"){takeoff(null);return}
+    if(["bridge","town","sky"].includes(mode)){restart(practice(region,mode==="sky",mode==="bridge"));return}
+    if(mode==="air"||mode==="paraglider"){
+      const body=airStart(region);
+      if(mode==="paraglider")Object.assign(body,{mode:"glide",inflation:1,vz:body.wind.z-20,vy:-3,airspeed:20});
+      restart(body);return;
+    }
+    takeoff(null);
   }
   $("play").onclick=play;
   for(const id of ["help","options","pauseHelp","pauseOptions"]){
@@ -323,37 +384,14 @@ export function startParasail(){
     };
   }
   $("guideBack").onclick=$("prefsBack").onclick=back;
-  $("adaptive").onchange=$("quality").onchange=()=>{
-    cost=samples=0;scale=1;
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,Number($("quality").value)));
-    resize();draw(0);
-  };
   on(touchScreen,"change",syncUI);
-  const choose=(key,labels)=>labels.forEach((label,i)=>$(key).add(new Option(label,i)));
-  choose("pilot",kit.pilots.map(p=>p.name));
-  choose("wing",kit.wings.filter((_,i)=>i%5===0).map(p=>p.name.slice(0,-1)));
-  choose("trim",["Amber","Coral","Gold","Lagoon","Lemon"]);
-  for(const id of ["pilot","wing","trim"])$(id).onchange=()=>{
-    const trim=Number($("trim").value);
-    const rig=createCanopyRider(5*Number($("pilot").value)+trim,5*Number($("wing").value)+trim,flight.serial,world);
-    canopy.dispose();canopy=rig;scene.add(canopy.root);draw(0);
-  };
-  $("weather").onclick=()=>{
-   weatherMode=(weatherMode+1)%3;$("weather").textContent=["Weather · Auto","Weather · Clear","Weather · Storm"][weatherMode];
-  };
-  $("paraglider").onclick=()=>{
-    const glider=airStart(Number($("region").value));
-    Object.assign(glider,{mode:"glide",inflation:1,vz:glider.wind.z-20,vy:-3,airspeed:20});
-    restart(glider);
-  };
-  regions.forEach(([label],i)=>$("region").add(new Option(label,i)));
-  $("airdrop").onclick=()=>restart(airStart(Number($("region").value)));
-  $("crowd").oninput=()=>{prefs.crowd=Number($("crowd").value)};
-  $("bridgeRun").onclick=()=>restart(practice(Number($("region").value),false,true));
-  $("townRun").onclick=()=>restart(practice(Number($("region").value)));
-  $("skyDrop").onclick=()=>restart(practice(Number($("region").value),true));
+  $("sensitivity").value=config.flight.sensitivity;
+  $("invert").checked=config.flight.invertPitch;
+  $("hint").classList.toggle("classic",config.flight.steering==="classic");
   $("walk").onclick=()=>restart(flight);
-  function restart(body){
+  function restart(body,ledge=null){
+    pauseHeld=false;pauseShot.reset();shownCamera=camera;
+    launchLedge=ledge;
     run=session();blend=0;
     stage=body?.mode?"free":"home";
     flight=stage==="free"?body:spawn();
@@ -361,11 +399,13 @@ export function startParasail(){
     orbit=vertical=yawView=acc=0;viewDistance=4;helmet=false;previousFocus=null;
     show("");draw(0);
   }
-  function retry(){restart();play()}
+  function retry(){if(launchLedge){takeoff();return}restart();play()}
   $("retry").onclick=retry;
   $("exit").onclick=()=>restart();
   on(window,"keydown",e=>{
     if(e.repeat)return;
+    if(e.code==="KeyM"){e.preventDefault();openAtlas();return}
+    if(panel==="atlas"){if(e.code==="Escape")closeAtlas();return}
     if(stage==="impact"){
       if(e.code==="KeyR")retry();
       else if(e.code==="Escape")restart();
@@ -373,13 +413,13 @@ export function startParasail(){
     }
     if(e.code==="Escape"){back();return}
     if(paused||stage==="home")return;
-    if(e.code==="KeyR"){restart();return}
+    if(e.code==="KeyR"){if(launchLedge)visitLedge(launchLedge);else restart();return}
     if(e.code==="KeyV"&&stage!=="launch")helmet=!helmet;
     if(!paused)audio.active(true,prefs);
   });
   on(window,"pointerdown",e=>{pointerType=e.pointerType},true);
   on(window,"pointerdown",()=>{if(!paused&&stage!=="home"&&stage!=="impact")audio.active(true,prefs)});
-  const classic=()=>$("steering").value==="classic"||flight.grounded;
+  const classic=()=>config.flight.steering==="classic"||flight.grounded;
   function finishDrag(e){
     if(e&&drag!==e.pointerId)return;
     drag=null;looking=false;lastPointer=null;
@@ -400,7 +440,7 @@ export function startParasail(){
     if(!prior&&!locked)return;
     const dx=locked?e.movementX:e.clientX-prior[0],dy=locked?e.movementY:e.clientY-prior[1];
     if(!dx&&!dy)return;
-    const k=Number($("sensitivity").value)*.0045*(e.pointerType==="touch"?1.8:1);
+    const k=Number($("sensitivity").value)*config.flight.mouseGain*(e.pointerType==="touch"?config.flight.touchGain:1);
     if(looking){
       orbit+=dx*k;vertical=clamp(vertical-dy*k,-1.32,1.32);
     }else if(!classic()){
@@ -414,7 +454,7 @@ export function startParasail(){
   on(document,"pointerlockchange",()=>{
     pendingLock=false;lastPointer=null;
     if(document.pointerLockElement===canvas){
-      if(!inFlight()||!$("capture").checked)document.exitPointerLock();
+      if(!inFlight()||!config.flight.pointerLock)document.exitPointerLock();
       return;
     }
     finishDrag();input.clear();
@@ -435,23 +475,30 @@ export function startParasail(){
   });
   for(const event of ["pointerup","pointercancel","lostpointercapture"])on($("eye"),event,finishDrag);
   on($("view"),"click",()=>{if(manual()){helmet=!helmet;canvas.focus()}});
-  on($("steering"),"change",()=>{
-    $("hint").classList.toggle("classic",$("steering").value==="classic");
-  });
   on(window,"blur",()=>{if(!paused&&stage!=="home"&&stage!=="impact")show("menu")});
-  on(window,"resize",()=>{resize();if(paused)draw(0)});
+  on(window,"resize",()=>{
+    resize();
+    if(paused&&pauseHeld&&panel!=="atlas")renderWorld(pauseShot.pausedFrame(camera,performance.now(),prefs.reduced),true);
+    else if(paused&&!pauseHeld)draw(0);
+  });
   $("cut").onclick=()=>{if(flight.grounded)helmet=!helmet};
   $("settings").onclick=$("launchPause").onclick=()=>show("menu");$("resume").onclick=back;
   $("return").onclick=restart;
-  $("motion").onclick=()=>{prefs.reduced=!prefs.reduced;motionLabel()};
-  function motionLabel(){document.body.classList.toggle("reduced",prefs.reduced);$("motion").textContent=prefs.reduced?"Full motion":"Reduce motion"}
-  motionLabel();
-  $("mute").onclick=()=>{prefs.mute=!prefs.mute;$("mute").textContent=prefs.mute?"Unmute":"Mute"};
+  $("motion").checked=prefs.reduced;
+  const applyMotion=()=>{prefs.reduced=$("motion").checked;document.body.classList.toggle("reduced",prefs.reduced)};
+  $("motion").onchange=()=>{
+    applyMotion();
+    if(pauseHeld)renderWorld(pauseShot.pausedFrame(camera,performance.now(),prefs.reduced),true);
+  };applyMotion();
+  $("mute").onchange=()=>{prefs.mute=$("mute").checked;audio.active(!paused&&stage!=="home"&&stage!=="impact",prefs)};
   function loop(now){
     if(disposed)return;
     const dt=clamp((now-last)/1000,0,.16);last=now;
-    if(stage==="impact"){
-      if(crashTime<1){
+    if(paused&&pauseHeld&&panel!=="atlas"){
+      const state=pauseShot.snapshot().mode;
+      if(state!=="held")renderWorld(pauseShot.pausedFrame(camera,now,prefs.reduced),true);
+    }else if(stage==="impact"){
+      if(!paused&&crashTime<1){
         crashTime+=dt;
         flight.elapsed+=dt*.21;
         draw(dt);
@@ -487,9 +534,11 @@ export function startParasail(){
   }
   syncUI();draw(0);$("boot").hidden=true;requestAnimationFrame(loop);
   return {getState:()=>({mode:"parasailing",stage,paused,aim:{looking,lead:intent.lead(flight),trim:intent.trim,orbit,vertical},run:run.snapshot(),records:board.best,flight:{...flight,frameQ:flight.frameQ?.slice(),loop:flight.loop&&{...flight.loop},wind:{...flight.wind}},
+    worldMap:{open:panel==="atlas",ledge:launchLedge?.id??null},
+    pauseCamera:pauseShot.snapshot(),
     terrain:{sampleHeight:ground(flight.x,flight.z),region:regions[district(flight.x,flight.z)[0]][0]},
-    atmosphere:{drawDistance:camera.far,quality:Number($("quality").value),shadows:light.castShadow,shafts:Number($("quality").value)>=1},render:{frame,scale,fov:camera.fov,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
-    dispose(){disposed=true;clearAim();listeners.abort();input.dispose();audio.dispose();
+    atmosphere:{drawDistance:camera.far,quality:config.display.maxPixelRatio,shadows:light.castShadow,shafts:config.display.maxPixelRatio>=1},render:{frame,scale,fov:camera.fov,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,helmet,canopyVisible:flight.inflation>0,suitVisible:suitActive(flight)}}),
+    dispose(){disposed=true;atlas.close();clearAim();listeners.abort();input.dispose();audio.dispose();
       canopy.dispose();terrain.dispose();clouds.dispose();airLight.dispose();light.shadow.dispose();
       const resources=new Set();
       scene.traverse(o=>{

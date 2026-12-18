@@ -1,3 +1,4 @@
+import config from "./gameplay-config.json" with {type:"json"};
 import {advanceStride} from "./stride.js";
 import {attitude,orientation} from "../domains/parasailing/freestyle/attitude.js";
 import {ride} from "./current.js";
@@ -44,7 +45,7 @@ export function step(s,c,d=1/120){
  }
  s.launch+=d;
  if(c.toggle){
-  if(s.mode==="glide"||s.mode==="opening"){s.mode="wingsuit";s.serial++;s.inflation=0;s.canopyCollapse=0;s.launch=2.1}
+  if(s.mode==="glide"||s.mode==="opening"){s.mode="wingsuit";s.serial++;s.inflation=0;s.canopyCollapse=0;s.launch=config.launch.launchAssistSeconds}
   else s.mode="opening";
  }
  const canopy=s.mode==="opening"||s.mode==="glide";
@@ -57,7 +58,7 @@ export function step(s,c,d=1/120){
  if(!c.collapse)s.jumping=false;
  if(!canopy)s.mode=tuck?"fall":"wingsuit";
  // Couple to changes in local wind, never add the same steady wind twice.
- const manual=!c.automatic&&!canopy&&s.launch>=2.1;
+ const manual=!c.automatic&&!canopy&&s.launch>=config.launch.launchAssistSeconds;
  if(manual){
   const response=tuck?.28:.72;
   s.vx+=(w.x-previous.x)*response;
@@ -67,7 +68,7 @@ export function step(s,c,d=1/120){
  const ax=s.vx-w.x,az=s.vz-w.z,ay=s.vy-w.y;
  const horizontal=hypot(ax,az),v=hypot(horizontal,ay);
  const pitch=atan2(ay,horizontal),loading=clamp((v-9)/27);
- const pull=s.launch<2.1&&!canopy?0:c.lift;
+ const pull=s.launch<config.launch.launchAssistSeconds&&!canopy?0:c.lift;
  s.pullBack=pull;
  const current=ride(s,w,c.turn,pull,d,manual&&!tuck&&!c.brake);
  s.yaw+=current.yaw*d;
@@ -93,12 +94,12 @@ export function step(s,c,d=1/120){
  s.recoveryLift=canopy?0:clamp((angle-pitch)/d)*loading;
  // Arcade gravity ramps up in a committed dive, then releases on pullout.
  const steep=manual&&(tuck||pull<0)?clamp((-sin(angle)-.42)/.56):0;
- const gravity=9.81+steep*(tuck?9:7);
+ const gravity=9.81+steep*(tuck?config.flight.tuckGravity:config.flight.diveGravity);
  // A chain reduces drag, never adds thrust. Respect earned speed on decay.
- const multiplier=Math.max(1,Math.min(3,c.multiplier||1));
- const limit=203*multiplier;
+ const multiplier=Math.max(1,Math.min(config.scoring.maxMultiplier,c.multiplier||1));
+ const limit=config.flight.speedLimit*multiplier;
  const resistance=canopy?drag:drag/(multiplier**3);
- const change=(loop?0:current.drive)-(loop?9.81:gravity)*sin(angle)*authority-resistance*v*v-(flare?.38*v:0);
+ const change=(loop?0:current.drive)-(loop?9.81:gravity)*sin(angle)*authority-resistance*v*v-(flare?config.flight.flareDrag*v:0);
  const ceiling=Math.max(limit,s.airspeed-(s.airspeed-limit)*d*1.5);
  const speed=clamp(v+d*change,0,ceiling);
  const planar=cos(angle)*speed;
@@ -123,7 +124,7 @@ export function step(s,c,d=1/120){
   const x=s.x+s.vx*b,y=s.y+s.vy*b,z=s.z+s.vz*b;
   obj=contact(s.x+s.vx*a,s.y+s.vy*a,s.z+s.vz*a,x,y,z);
   if(obj)break;
-  if(speed>203&&i<steps&&y<ground(x,z)+1.04){
+  if(speed>config.flight.speedLimit&&i<steps&&y<ground(x,z)+1.04){
    Object.assign(s,{x,y:ground(x,z)+1.04,z,crash:true,impact:.45});return;
   }
  }

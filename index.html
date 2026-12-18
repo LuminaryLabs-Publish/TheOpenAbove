@@ -95,53 +95,65 @@ h1 em{font-weight:950;color:#ffb45d;margin-left:.4em}
 #results td:first-child{text-align:left}#results tr:first-child{color:#ffda7c}
 @media(max-height:490px){#touch button{min-height:32px;padding:5px}#loss button{min-height:30px}#hint{top:24%}}
 @media(max-width:480px){#details{display:block;max-width:135px;margin:auto}#performanceBar{inset-inline:2%}}
+#ledgeActions{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));right:10px;z-index:1;display:flex;gap:6px}
+#ledgeActions button{background:#0b2537df;border:1px solid #e3f1fa70;padding:7px 13px;min-height:38px}
+#ledgeActions #ledgeTakeoff{background:#ffb45d;color:#0a1b28;font-weight:800}
+@media(max-width:700px){#ledgeActions{top:auto;bottom:calc(max(4%,env(safe-area-inset-bottom)) + 195px)}}
 </style></head><body>
 <canvas id="game" tabindex="-1" aria-label="The Open Above. Escape for the pause menu."></canvas>
 <div id="boot"><span id="bootMessage">The Open Above</span><button id="bootRetry" hidden>Retry</button></div>
 <main id="home" hidden>
-<svg id="arc" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
-<path d="M-20 540 Q320 502 535 280 T1040 36"/>
-<path d="M-20 557 Q320 510 535 280 T1040 17"/>
-<path class="trace" d="M-20 540 Q320 502 535 280 T1040 36"/>
-</svg>
-<svg class="mark" viewBox="0 0 96 34" aria-hidden="true"><circle cx="58" cy="10" r="9" fill="#ffca89"/><path d="M1 31 20 19 28 23 44 6 66 29 76 20 95 31 M30 31 44 16 51 23" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
-<h1>The Open <em>Above</em></h1>
-<button id="play"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path fill="currentColor" d="M1 1Q1 0 3 1L13 7Q14 8 13 9L3 15Q1 16 1 15Z"/></svg>Play</button>
-<nav><button id="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 2v2"/></svg>Help</button>
-<button id="options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Settings</button></nav>
+<h1>The Open Above</h1>
+<button id="play" data-chute>Play</button>
+<nav aria-label="Main menu"><button id="homeAtlas" data-chute>World map</button><button id="options" data-chute>Options</button><button id="help" data-chute>Controls</button></nav>
 </main>
 <aside id="performanceBar" hidden><div>SPEED<b id="velocity"></b><span id="personal"></span></div><div>SCORE<b id="total"></b><span id="details"></span><span id="bonus"></span></div><div>MULTIPLIER<b id="chain"></b><span id="remaining"></span></div></aside>
 <div id="hint" aria-hidden="true"><span class="desktop aim">LOOK TO STEER · WASD TO BANK &amp; PITCH</span><span class="desktop keys">WASD TO FLY</span><span class="mobile">DRAG OR HOLD ARROWS</span></div>
 <div id="touch" hidden><div><button id="eye">Look</button><button id="view">View</button><button data-control="left" aria-label="Bank left">←</button><button data-control="right" aria-label="Bank right">→</button><button data-control="up" id="up">Pull</button><button data-control="down" aria-label="Pitch down">↓</button><button data-control="rollL">Roll ↶</button><button data-control="rollR">Roll ↷</button></div>
-<div><button id="cut">Chute</button><button data-control="brake" id="brake">Flare</button><button data-control="tuck" id="dive">Dive</button><button id="settings">Pause</button><button data-control="style" style="grid-column:span 2">Freestyle</button></div></div>
-<button id="launchPause" hidden style="position:fixed;right:16px;top:14px;background:#10263799;border-radius:16px;padding:0 15px">Pause</button>
+<div><button id="cut" data-chute>Chute</button><button data-control="brake" id="brake">Flare</button><button data-control="tuck" id="dive">Dive</button><button id="settings" data-chute>Pause</button><button data-control="style" style="grid-column:span 2">Freestyle</button></div></div>
+<button id="launchPause" data-chute hidden style="position:fixed;right:16px;top:14px">Pause</button>
+<div id="ledgeActions" hidden><button id="flightAtlas" data-chute>Map</button><button id="ledgeTakeoff" data-chute hidden>Take off</button></div>
 <section id="loss" hidden aria-labelledby="outcome"><strong id="outcome">Impact</strong><table id="results"></table><button id="walk" hidden>Continue on foot</button>
-<button id="retry">Fly Again</button><button id="exit">Main Menu</button><small class="desktop">R / RETRY</small></section>
+<button id="retry" data-chute>Fly Again</button><button id="lossAtlas" data-chute>World Map</button><button id="exit" data-chute>Main Menu</button><small class="desktop">R / RETRY</small></section>
 <div id="sheet" hidden>
-<section class="panel" id="menu" hidden><h2>Paused</h2>
-<button class="primary" id="resume">Resume</button><div class="pair"><button id="pauseHelp">Help</button><button id="pauseOptions">Settings</button></div>
-<button id="return">Return to summit</button></section>
+<section class="panel" id="menu" hidden aria-labelledby="pauseTitle">
+<h2 id="pauseTitle">Paused</h2>
+<div class="pauseChoices"><button class="primary" id="resume" data-chute>Resume flight</button>
+<button id="pauseAtlas" data-chute>World map</button><button id="pauseOptions" data-chute>Options</button>
+<div class="pauseSecondary"><button id="pauseHelp" data-chute>Controls</button><button id="return" data-chute>Return to summit</button></div>
+</div></section>
+<section class="panel" id="atlas" hidden role="dialog" aria-modal="true" aria-labelledby="atlasTitle">
+<div id="atlasPlot" tabindex="0" aria-label="Terrain map. Drag or use arrow keys to pan. Plus and minus zoom. Home goes to the summit."><canvas id="atlasCanvas" aria-hidden="true"></canvas><div id="atlasPins"></div></div>
+<header class="atlasHeader"><button id="atlasBack" aria-label="Close map" title="Close map">‹</button><h2 id="atlasTitle">World map</h2></header>
+<div class="atlasToolbar" role="group" aria-label="Map controls">
+<button id="atlasHere" aria-label="Center on me" title="Center on me">◎</button>
+<button id="atlasHome" aria-label="Go to summit" title="Go to summit">△</button>
+<span class="dockDivider" aria-hidden="true"></span>
+<button id="atlasZoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+<button id="atlasZoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+</div>
+<div class="atlasCompass" aria-hidden="true">↑ N</div>
+<div class="atlasScale" aria-hidden="true"><span id="atlasScaleNumber"></span><i></i></div>
+<span id="atlasPosition" class="atlasSr"></span><span id="atlasStatus" role="status" class="atlasSr"></span>
+<div class="atlasFoot" id="atlasSelection" hidden>
+<div class="atlasReadout"><p id="atlasDetail" aria-live="polite"></p></div>
+<button class="primary" id="atlasVisit" data-chute disabled>Visit ledge</button>
+<button id="atlasClear" aria-label="Clear selection" title="Clear selection">×</button>
+</div>
+</section>
 <section class="panel" id="guide" hidden><h2>How to fly</h2>
-<p>Play locks the mouse when supported. Escape releases it and pauses. Move the mouse toward the gap. Your pilot banks into the turn. Hold right mouse to look around without steering. Classic mode restores drag-to-look.</p><p>Play starts the run and jump. Once the suit opens, dive to build speed, then pull up to climb. Hard impacts end the flight. Deploy early for a soft landing.</p>
-<dl><div><dt>W / S</dt><dd>Dive / pull up</dd></div><div><dt>A / D</dt><dd>Bank left / right</dd></div><div><dt>Space</dt><dd>Tuck / fold canopy</dd></div><div><dt>Shift</dt><dd>Flare</dd></div><div><dt>C</dt><dd>Deploy / cut canopy</dd></div><div><dt>V / right drag</dt><dd>Switch view / look</dd></div><div><dt>R / Esc</dt><dd>Restart / pause</dd></div></dl>
-<p>Choose Plateau bridges in Settings for a timber crossing between cliff towns, or try Town run or Sky drop. Hold F (Freestyle) + S or W above 166 km/h for a loop. Add Space for a flip. Roll with Q/E, bank into a corkscrew or hold F as you release the roll to stay inverted or on edge.</p>
+<p>Play locks the mouse when supported. Escape releases it and pauses. Move the mouse toward the gap. Your pilot banks into the turn. Hold right mouse to look around without steering.</p><p>Play starts the run and jump. Once the suit opens, dive to build speed, then pull up to climb. Hard impacts end the flight. Deploy early for a soft landing.</p>
+<dl><div><dt>W / S</dt><dd>Dive / pull up</dd></div><div><dt>A / D</dt><dd>Bank left / right</dd></div><div><dt>Space</dt><dd>Tuck / fold canopy</dd></div><div><dt>Shift</dt><dd>Flare</dd></div><div><dt>C</dt><dd>Deploy / cut canopy</dd></div><div><dt>V / right drag</dt><dd>Switch view / look</dd></div><div><dt>M / R / Esc</dt><dd>Map / restart / pause</dd></div></dl>
+<p>Hold F (Freestyle) + S or W above 166 km/h for a loop. Add Space for a flip. Roll with Q/E, bank into a corkscrew or hold F as you release the roll to stay inverted or on edge.</p>
 <p>Skim terrain, pass trees and cross the square. Chain moves within eight seconds to raise your speed limit and score up to ×3. Dive to accelerate.</p><p>On touchscreens, drag to aim or hold the arrows to steer. Drag Look for an independent view. Tap Chute to deploy and Cut to return to the suit.</p>
 <button class="primary" id="guideBack">Back</button></section>
-<section class="panel" id="preferences" hidden><h2>Settings</h2>
-<label>Steering<select id="steering"><option value="aim">Look to fly</option><option value="classic">Classic</option></select></label>
-<label>Sensitivity<input type="range" id="sensitivity" min=".25" max="2.5" step=".05" value="1"></label>
-<label>Invert pitch<input type="checkbox" id="invert"></label>
-<label>Lock mouse during flight<input type="checkbox" id="capture" checked></label>
-<label>Crowd volume<input type="range" id="crowd" min="0" max="1" step=".05" value=".8"></label><label>Sound<button id="mute" style="width:60%;margin:0">Mute</button></label>
-<label>Graphics<select id="quality"><option value="1.6">High</option><option value="1">Balanced</option><option value=".75">Performance</option></select></label>
-<label>Adaptive resolution<input type="checkbox" id="adaptive" checked></label>
-<label>Motion<button id="motion" style="width:60%;margin:0">Reduce motion</button></label>
-<label>Pilot<select id="pilot"></select></label><label>Canopy<select id="wing"></select></label><label>Trim<select id="trim"></select></label>
-<button id="weather">Weather · Auto</button>
-<label>Region<select id="region"></select></label>
-<div class="pair"><button id="airdrop">Air start</button><button id="paraglider">Paraglider</button></div>
-<button id="bridgeRun">Plateau bridges</button>
-<div class="pair"><button id="townRun">Town run</button><button id="skyDrop">Sky drop</button></div>
-<button class="primary" id="prefsBack">Back</button></section>
+<section class="panel" id="preferences" hidden aria-labelledby="optionsTitle">
+<header class="optionsHead"><h2 id="optionsTitle">Options</h2><button id="prefsBack">Back</button></header>
+<div class="playerPreferences">
+<label for="sensitivity">Steering sensitivity <input type="range" id="sensitivity" min=".25" max="2.5" step=".05" value="1"></label>
+<label for="invert">Invert pitch <input type="checkbox" id="invert"></label>
+<label for="mute">Mute sound <input type="checkbox" id="mute"></label>
+<label for="motion">Reduce motion <input type="checkbox" id="motion"></label>
+</div></section>
 </div>
 <script type="module" src="./src/main.js"></script></body></html>

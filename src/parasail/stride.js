@@ -1,13 +1,16 @@
 // Phase advances with travel. At sprint speed the airborne interval grows
 // while cadence levels off, so footfalls don't turn into a rapid shuffle.
 export function advanceStride(phase,speed,dt){
- return phase+dt*speed*3.95/Math.sqrt(1+(speed/4)**2);
+ const pace=Math.abs(speed);
+ // Let the first steps build before reaching the full sprint cadence.
+ const ramp=smooth(Math.min(1,pace/10));
+ return phase+dt*speed*3.95*(.72+.28*ramp)/Math.sqrt(1+(speed/4)**2);
 }
 const cycle=2*Math.PI;
 const smooth=t=>t*t*(3-2*t);
 export function stridePose(phase,speed,time){
  const pace=Math.abs(speed),drive=smooth(Math.min(1,pace/3));
- const sprint=smooth(Math.min(1,pace/12)),sign=Math.sign(speed)||1;
+ const sprint=smooth(Math.min(1,Math.max(0,(pace-2)/11))),sign=Math.sign(speed)||1;
  const t=((phase*sign/cycle)%1+1)%1;
  const stance=.57-.34*sprint;
  const weight=Math.sin(phase)*drive;

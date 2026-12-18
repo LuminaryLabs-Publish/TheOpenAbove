@@ -1,3 +1,4 @@
+import config from "../../../parasail/gameplay-config.json" with {type:"json"};
 import {distanceToCloudSegment} from "../cloud-combo/cloud-zone-kit.js";
 const rewards={
  "Front flip":[500,.1],"Backflip":[500,.1],"Barrel roll":[400,.15],
@@ -22,9 +23,9 @@ export function createRun(){
   state.counts[name]=(state.counts[name]||0)+1;
   if(rewards[name])state.tricks++;
   state.longest=Math.max(state.longest,++state.combo);
-  state.multiplier=Math.min(3,state.multiplier+gain*factor);
+  state.multiplier=Math.min(config.scoring.maxMultiplier,state.multiplier+gain*factor);
   state.peak=Math.max(state.peak,state.multiplier);
-  state.grace=8;
+  state.grace=config.scoring.comboGraceSeconds;
   state.event={name,points,serial:++serial,time:state.time};
  }
  const trick=(name,steady=false)=>award(name,...rewards[name],"tricks",steady);
@@ -88,7 +89,7 @@ export function createRun(){
     return;
   }
   state.grace=Math.max(0,state.grace-dt);
-  if(!state.grace){state.combo=0;state.multiplier=Math.max(1,state.multiplier-.12*dt)}
+  if(!state.grace){state.combo=0;state.multiplier=Math.max(1,state.multiplier-config.scoring.decayPerSecond*dt)}
   state.maxSpeed=Math.max(state.maxSpeed,s.airspeed);
   if(!prior)prior={x:s.x,y:s.y,z:s.z};
   const distance=Math.hypot(s.x-prior.x,s.y-prior.y,s.z-prior.z);

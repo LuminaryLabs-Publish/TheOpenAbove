@@ -1,0 +1,168 @@
+/* One type family and one accent. Scenery is the artwork; controls stay plain. */
+:root{--ui-ink:#f4f3e9;--ui-panel:#16221f;--ui-accent:#edc375;--ui-line:#ecf2ed31}
+#home{display:grid;align-content:center;justify-content:start;justify-items:start;gap:20px;padding:clamp(24px,8vw,132px);isolation:isolate;
+ background:linear-gradient(90deg,#111b1bd9,#111b1b80 38%,transparent 72%)}
+#home h1{font:660 clamp(44px,8vw,102px)/.98 system-ui,sans-serif;letter-spacing:-.07em;margin:0;color:var(--ui-ink);text-shadow:0 2px 18px #111b1b86;max-width:9ch}
+#home nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start;margin:0}
+#home nav button,#home #play,.panel:not(#atlas) button,#loss button,#atlas #atlasVisit{
+ border:1px solid var(--ui-line);border-radius:4px;background:var(--ui-panel);color:var(--ui-ink);
+ font:620 14px/1.2 system-ui,sans-serif;letter-spacing:0;text-transform:none;box-shadow:none;
+ margin:0;padding:10px 14px;min-height:44px;clip-path:none}
+#home #play,#menu #resume,#atlas #atlasVisit{background:var(--ui-accent);color:#1e211c;border-color:transparent}
+#home #play{width:auto;min-width:136px;font-size:16px;justify-content:center}
+#home nav button:hover,.panel:not(#atlas) button:hover,#loss button:hover,#atlas #atlasVisit:hover{filter:brightness(1.22)}
+#home button:focus-visible,.panel button:focus-visible,.panel input:focus-visible{outline:2px solid #fff5da;outline-offset:3px}
+#sheet{background:#0c161777;backdrop-filter:blur(5px)}
+#sheet:has(#atlas:not([hidden])){background:#16221f;backdrop-filter:none}
+.panel:not(#atlas){color:var(--ui-ink);background:var(--ui-panel);border:1px solid var(--ui-line);box-shadow:0 12px 45px #0005;
+ border-radius:7px;padding:clamp(17px,4vw,29px)}
+.panel:not(#atlas) h2{font:620 30px/1.08 system-ui;letter-spacing:-.045em;margin:0 0 16px;color:var(--ui-ink);text-transform:none}
+#menu,#preferences{width:min(92vw,390px);text-align:left}
+#menu .pauseChoices{display:grid;gap:7px}
+#menu .pauseChoices>button{text-align:left;width:100%}
+#menu .pauseSecondary{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:3px}
+#menu .pauseSecondary button{background:none;border:0;padding-inline:2px;color:#cadece}
+.optionsHead{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:11px}
+#preferences .optionsHead h2{margin:0}
+#preferences #prefsBack{position:static;width:auto}
+.playerPreferences label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;border-top:1px solid var(--ui-line);text-align:left}
+.playerPreferences input{accent-color:var(--ui-accent);flex:none}
+.playerPreferences input[type=range]{width:38%;margin:0}
+.playerPreferences input[type=checkbox]{width:19px;height:19px;margin:0}
+#guide button{margin-top:10px}
+#atlas.panel{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;padding:0;margin:0;overflow:hidden;border:0;isolation:isolate;color:#fff7de;background:#243d42;touch-action:none;
+ animation:silk-deploy .68s cubic-bezier(.16,.81,.22,1) both}
+@keyframes silk-deploy{
+ 0%{clip-path:polygon(43% 52%,50% 46%,57% 52%,53% 57%,50% 64%,47% 57%);transform:scale(.68,.79);opacity:.3}
+ 40%{clip-path:polygon(9% 25%,50% 0%,91% 25%,98% 66%,50% 91%,2% 66%);transform:scale(.99,1);opacity:1}
+ 100%{clip-path:polygon(0 0,50% 0,100% 0,100% 100%,50% 100%,0 100%);transform:scale(1);opacity:1}
+}
+#atlasPlot{position:absolute;inset:0;width:100%;height:100%;border:0;background:#264e54;touch-action:none;cursor:grab;overflow:hidden}
+#atlasPlot.dragging{cursor:grabbing}
+#atlasPlot:focus-visible{outline:1px dashed #ffffdf;outline-offset:-3px}
+#atlasCanvas,#atlasPins{position:absolute;inset:0;width:100%;height:100%;image-rendering:auto}
+#atlasSeams{display:none}
+.atlasHeader{position:absolute;z-index:3;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;pointer-events:none}
+#atlas h2{font-family:system-ui;font-weight:575;text-transform:none;letter-spacing:-.035em;font-size:22px;line-height:1;margin:0;color:#faf7ed;
+ padding:5px 7px;background:#102d345c;text-shadow:0 1px 4px #071d22}
+#atlas .atlasHeader button,#atlas .atlasToolbar button,#atlasClear{width:40px;height:40px;margin:0;padding:0;line-height:1;pointer-events:auto;color:#fff1cc;
+ border:1px solid #ffffff36;background:#172321ed;font:600 21px system-ui;text-align:center}
+#atlas .atlasHeader button{font-size:32px}
+#atlas .atlasToolbar{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:4;display:grid;grid-template-columns:40px;gap:3px;margin:0;padding:0}
+#atlas .atlasToolbar button:hover,#atlas .atlasHeader button:hover,#atlasClear:hover{background:#265762}
+#atlas .atlasToolbar button:disabled{opacity:.45}
+.dockDivider{height:2px}
+.atlasCompass{position:absolute;bottom:max(17px,env(safe-area-inset-bottom));right:max(14px,env(safe-area-inset-right));z-index:2;pointer-events:none;color:#fff5d7;font:750 12px system-ui;
+ background:#0e2e3a9c;padding:4px 7px;text-shadow:0 1px 2px #071923}
+.atlasScale{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:max(15px,env(safe-area-inset-left));z-index:2;pointer-events:none;padding:3px 6px;color:#fff5d7;background:#0d2b339e;font:650 10px system-ui}
+.atlasScale i{display:block;height:4px;margin-top:1px;border:1px solid currentColor;border-top:0}
+#atlas:has(#atlasSelection:not([hidden])) .atlasScale{opacity:0}
+.atlasSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#atlas .atlasFoot{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:max(14px,env(safe-area-inset-left));z-index:4;
+ display:flex;align-items:center;gap:7px;margin:0;padding:5px 7px 5px 12px;max-width:calc(100% - 26px);background:#0b2832f2;border:1px solid #ffffff45}
+#atlas .atlasFoot #atlasVisit{min-height:42px;width:121px;margin:0;flex:none;font-size:10px}
+#atlasDetail{margin:0;min-height:0;max-width:34vw;color:#fff1d7;font-size:clamp(11px,1.45vw,15px);line-height:1.2}
+#atlasClear{border:0;background:transparent;width:30px;color:#eff0e1}
+#atlas .atlasPin{position:absolute;transform:translate(-50%,-50%);z-index:2;width:38px;height:38px;margin:0;padding:0;display:grid;place-items:center;box-shadow:none;background:none;border:0;color:#ffedbd;font-size:13px;text-shadow:0 1px 2px #051c24}
+#atlas .atlasPin::before{position:absolute;content:"";z-index:-1;inset:8px;background:#103544eb;border:1px solid #ffe1ab;transform:rotate(45deg)}
+#atlas .atlasPin[aria-pressed=true]{color:#08242c;text-shadow:none;z-index:4}
+#atlas .atlasPin[aria-pressed=true]::before{background:#ffcf87;box-shadow:0 0 0 3px #ffe3af80}
+#atlas .atlasPin:focus-visible{outline:2px solid #fff7d5;outline-offset:-2px}
+#atlas .atlasYou{position:absolute;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:100%!important;z-index:4;background:#d2fbff;border:1px solid #28434a;box-shadow:0 0 0 3px #99f3ff83;pointer-events:none}
+
+@media(max-width:640px){#home{padding:24px;align-content:start;padding-top:max(34px,14dvh);background:linear-gradient(155deg,#111b1bda,#111b1b55 62%,transparent)}
+ .atlasHeader{top:8px;left:8px;gap:5px}#atlas h2{font-size:19px}
+ #atlas .atlasToolbar{top:8px;right:8px}
+ #atlas .atlasFoot{left:8px;bottom:8px;gap:3px;padding-left:7px}
+ #atlas .atlasFoot #atlasVisit{width:105px}
+ #atlasDetail{max-width:calc(100vw - 172px)}}
+@media(max-height:490px){#home{align-content:center;padding-block:10px}}
+@media(prefers-reduced-motion:reduce){#atlas.panel{animation:none}}
+body.reduced #atlas.panel{animation:none}
+
+/* Motion belongs to the frame and controls, not a busy collection of toggles. */
+@keyframes float-in{from{opacity:0;translate:0 14px}to{opacity:1;translate:0 0}}
+@keyframes idle-drift{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+#home h1{animation:float-in .54s cubic-bezier(.16,.8,.28,1) both,idle-drift 5.4s .7s ease-in-out infinite}
+#home #play{animation:float-in .52s .08s cubic-bezier(.16,.8,.28,1) both}
+#home nav button{animation:float-in .52s calc(.16s + var(--stagger,0s)) cubic-bezier(.16,.8,.28,1) both}
+#home nav button:nth-child(2){--stagger:.055s}
+#home nav button:nth-child(3){--stagger:.11s}
+body.ui-paused #home h1{animation-play-state:paused}
+#home nav button,#home #play,#ledgeActions button,#atlas .atlasToolbar button,#atlas .atlasHeader button,#menu .pauseChoices button{
+ transition:color .2s,background-color .2s,border-color .2s,box-shadow .2s;
+}
+@media(hover:hover) and (pointer:fine){
+ #home nav button:not(:hover):not(:focus-visible),#ledgeActions #flightAtlas:not(:hover):not(:focus-visible),
+ #atlas .atlasToolbar button:not(:hover):not(:focus-visible),#atlas .atlasHeader button:not(:hover):not(:focus-visible),
+ #menu .pauseChoices button:not(#resume):not(:hover):not(:focus-visible){
+  border-color:#c9d5cc36;background:#101e1db8;color:#d5ded1;
+ }
+ #home nav button:hover,#home nav button:focus-visible,#ledgeActions #flightAtlas:hover,#ledgeActions #flightAtlas:focus-visible,
+ #atlas .atlasToolbar button:hover,#atlas .atlasToolbar button:focus-visible,#atlas .atlasHeader button:hover,#atlas .atlasHeader button:focus-visible,
+ #menu .pauseChoices button:not(#resume):hover,#menu .pauseChoices button:not(#resume):focus-visible{
+  border-color:#f1e4bdcf;background:#253a32;color:#fff9eb;box-shadow:0 3px 13px #080e0c45;
+ }
+ #home #play:not(:hover):not(:focus-visible),#menu #resume:not(:hover):not(:focus-visible){background:#d2aa67}
+}
+#sheet:has(#menu:not([hidden])),
+#sheet:has(#menu:not([hidden])):is(:hover,:focus-within){
+ place-items:center start;backdrop-filter:none;
+ background:linear-gradient(90deg,#101918ee 0%,#1019189c 23%,#10191822 51%,transparent 72%),
+ linear-gradient(0deg,#10191830,transparent 26%);
+}
+.panel#menu{
+ align-self:end;justify-self:start;margin:0 0 clamp(34px,9vh,116px) clamp(20px,8vw,132px);
+ width:min(82vw,308px);padding:0;border:0;border-radius:0;box-shadow:none;background:none;
+ text-shadow:0 1px 8px #0c1713ac;
+}
+.panel#menu h2{font-size:clamp(42px,7vw,81px);letter-spacing:-.065em;line-height:.92;margin-bottom:20px;
+ animation:float-in .54s cubic-bezier(.16,.8,.28,1) both}
+#menu .pauseChoices{gap:6px;width:min(100%,250px)}
+#menu .pauseChoices>button{animation:float-in .48s calc(.07s + var(--stagger,0s)) cubic-bezier(.16,.8,.28,1) both}
+#menu .pauseChoices>button:nth-child(2){--stagger:.055s}
+#menu .pauseChoices>button:nth-child(3){--stagger:.11s}
+#menu .pauseSecondary{animation:float-in .48s .21s cubic-bezier(.16,.8,.28,1) both}
+#preferences,#guide,#loss .primary,#atlasSelection{animation:float-in .35s cubic-bezier(.16,.8,.28,1) both}
+@media(max-width:640px){
+ #sheet:has(#menu:not([hidden])){background:linear-gradient(0deg,#101918f2,#10191885 36%,transparent 73%)}
+ .panel#menu{margin-left:24px;margin-bottom:max(27px,env(safe-area-inset-bottom))}
+}
+@media(max-height:530px){
+ .panel#menu{margin-bottom:17px}
+ .panel#menu h2{font-size:clamp(35px,9vh,55px);margin-bottom:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ #home h1,#home #play,#home nav,#home nav button,.panel#menu h2,#menu .pauseChoices>button,#menu .pauseSecondary,#preferences,#guide,#loss .primary,#atlasSelection{animation:none}
+}
+body.reduced :is(#home h1,#home #play,#home nav,#home nav button,.panel#menu h2,#menu .pauseChoices>button,#menu .pauseSecondary,#preferences,#guide,#loss .primary,#atlasSelection){animation:none}
+@keyframes float-control{from{opacity:0;translate:0 14px}to{opacity:var(--rest-opacity,1);translate:0 0}}
+#home nav button,#menu .pauseChoices>button{animation-name:float-control;animation-fill-mode:backwards}
+@media(hover:hover) and (pointer:fine){
+ #home nav button,#menu .pauseChoices button,#ledgeActions #flightAtlas,#atlas .atlasToolbar button,#atlas .atlasHeader button{
+  opacity:var(--rest-opacity,1);
+  transition-property:opacity,color,background-color,border-color,box-shadow;
+ }
+ #home nav button:not(:hover):not(:focus-visible),
+ #menu .pauseChoices button:not(#resume):not(:hover):not(:focus-visible),
+ #ledgeActions #flightAtlas:not(:hover):not(:focus-visible){--rest-opacity:.56}
+ #atlas .atlasToolbar button:not(:disabled):not(:hover):not(:focus-visible),
+ #atlas .atlasHeader button:not(:hover):not(:focus-visible){--rest-opacity:.68}
+ #atlas .atlasToolbar button:disabled{opacity:.45}
+}
+@media(prefers-reduced-motion:reduce){
+ #home nav button,#menu .pauseChoices>button{animation:none;transition:none}
+}
+body.reduced :is(#home nav button,#menu .pauseChoices>button){animation:none;transition:none}
+
+/* Chute silhouettes are symbols, not moving hit boxes or extra menu chrome. */
+.chute-icon{display:inline-block;width:23px;height:19px;flex:0 0 auto;vertical-align:middle;pointer-events:none;color:inherit}
+button[data-chute] .chute-label{min-width:0;white-space:nowrap}
+button[data-chute]>.chute-icon{margin-inline-end:6px}
+#play[data-chute]>.chute-icon,#resume[data-chute]>.chute-icon{width:29px;height:23px}
+#play[data-chute],#resume[data-chute],#atlasVisit[data-chute]{--chute-rib:#edc375}
+#atlas #atlasVisit .chute-icon,#touch #cut .chute-icon{width:17px;height:15px;margin-inline-end:3px}
+#atlas .atlasPin .chute-icon{width:17px;height:15px;margin:0}
+#atlas .atlasPin[aria-pressed=true]{--chute-rib:#ffcf87}
+#menu .pauseSecondary button[data-chute]>.chute-icon{width:14px;height:12px;margin-inline-end:3px}
+@media(max-width:640px){#home nav button[data-chute]{padding-inline:9px}#home nav button[data-chute]>.chute-icon{width:18px;height:15px;margin-inline-end:4px}}
