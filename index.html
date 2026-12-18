@@ -105,7 +105,7 @@ h1 em{font-weight:950;color:#ffb45d;margin-left:.4em}
 <main id="home" hidden>
 <h1>The Open Above</h1>
 <button id="play" data-chute>Play</button>
-<nav aria-label="Main menu"><button id="homeAtlas" data-chute>World map</button><button id="options" data-chute>Options</button><button id="help" data-chute>Controls</button></nav>
+<nav aria-label="Main menu"><button id="homePractice" data-chute>Practice</button><button id="homeAtlas" data-chute>World map</button><button id="options" data-chute>Options</button><button id="help" data-chute>Controls</button></nav>
 </main>
 <aside id="performanceBar" hidden><div>SPEED<b id="velocity"></b><span id="personal"></span></div><div>SCORE<b id="total"></b><span id="details"></span><span id="bonus"></span></div><div>MULTIPLIER<b id="chain"></b><span id="remaining"></span></div></aside>
 <div id="hint" aria-hidden="true"><span class="desktop aim">LOOK TO STEER · WASD TO BANK &amp; PITCH</span><span class="desktop keys">WASD TO FLY</span><span class="mobile">DRAG OR HOLD ARROWS</span></div>
@@ -163,6 +163,17 @@ h1 em{font-weight:950;color:#ffb45d;margin-left:.4em}
 <p>Hold F (Freestyle) + S or W above 166 km/h for a loop. Add Space for a flip. Roll with Q/E, bank into a corkscrew or hold F as you release the roll to stay inverted or on edge.</p>
 <p>Skim terrain, pass trees and cross the square. Chain moves within eight seconds to raise your speed limit and score up to ×3. Dive to accelerate.</p><p>On touchscreens, drag to aim or hold the arrows to steer. Drag Look for an independent view. Tap Chute to deploy and Cut to return to the suit.</p>
 <button class="primary" id="guideBack">Back</button></section>
+<section class="panel" id="practice" hidden aria-labelledby="practiceTitle">
+<header class="optionsHead"><h2 id="practiceTitle">Practice flight</h2><button type="button" id="practiceBack">Back</button></header>
+<div class="practiceFields">
+<label for="practiceRegion">Region <select id="practiceRegion"></select></label>
+<label for="practiceMode">Start <select id="practiceMode">
+<option value="air">Air start</option><option value="paraglider">Paraglider</option>
+<option value="bridge">Bridge approach</option><option value="town">Town run</option><option value="sky">Sky drop</option>
+</select></label>
+<p id="practiceHint"></p>
+<button type="button" id="practiceFly" data-chute>Start practice</button>
+</div></section>
 <section class="panel" id="preferences" hidden aria-labelledby="optionsTitle">
 <header class="optionsHead"><h2 id="optionsTitle">Options</h2><button id="prefsBack">Back</button></header>
 <div class="playerPreferences">

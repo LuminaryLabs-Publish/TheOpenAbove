@@ -193,3 +193,11 @@ button[data-chute]>.chute-icon{margin-inline-end:6px}
  #sheet:has(#suit:not([hidden])){justify-items:start;padding-inline:12px}
  #suit.panel{width:min(45vw,300px)}
 }
+
+#practice{width:min(92vw,390px);text-align:left}
+#practice .optionsHead h2{margin:0}
+.practiceFields{display:grid;gap:9px}
+.practiceFields label{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--ui-line);padding-top:8px}
+.practiceFields select{max-width:74%;min-height:40px;border:1px solid var(--ui-line);background:var(--ui-panel);color:var(--ui-ink);border-radius:4px;padding:0 8px;font:inherit}
+.practiceFields p{margin:1px 0 8px;font-size:14px;color:#cadece}
+#practice #practiceFly{background:var(--ui-accent);color:#1e211c}

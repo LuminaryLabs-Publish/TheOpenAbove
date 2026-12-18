@@ -347,7 +347,7 @@ export function startParasail(){
     $("loss").hidden=stage!=="impact"||paused;
     $("ledgeActions").hidden=paused||home||launch||stage==="impact";
     $("ledgeTakeoff").hidden=!readyAtLedge();
-    for(const name of ["menu","guide","preferences","atlas","suit"])$(name).hidden=panel!==name;
+    for(const name of ["menu","guide","preferences","atlas","suit","practice"])$(name).hidden=panel!==name;
     $("home").inert=paused||!home;
     $("home").classList.toggle("leaving",launch);
     $("home").hidden=!home&&!(launch&&flight.elapsed<.36);
@@ -384,18 +384,34 @@ export function startParasail(){
     if(!panel){if(stage!=="home")show("menu");return}
     show(panel==="menu"||stage==="home"?"":"menu");
   }
+  const practiceDescriptions={
+    air:"Start in the suit above the region.",
+    paraglider:"Start under canopy and stay up in rising air.",
+    bridge:"Start along a plateau bridge approach.",
+    town:"Follow a low line into the settlement.",
+    sky:"Start high with room to build speed and link tricks."
+  };
+  function startPractice(mode,region){
+    if(["bridge","town","sky"].includes(mode)){restart(practice(region,mode==="sky",mode==="bridge"));return}
+    const body=airStart(region);
+    if(mode==="paraglider")Object.assign(body,{mode:"glide",inflation:1,vz:body.wind.z-20,vy:-3,airspeed:20});
+    restart(body);
+  }
   function play(){
     if(stage!=="home"||paused)return;
     const {mode,region}=config.launch;
-    if(mode==="summit"){takeoff(null);return}
-    if(["bridge","town","sky"].includes(mode)){restart(practice(region,mode==="sky",mode==="bridge"));return}
-    if(mode==="air"||mode==="paraglider"){
-      const body=airStart(region);
-      if(mode==="paraglider")Object.assign(body,{mode:"glide",inflation:1,vz:body.wind.z-20,vy:-3,airspeed:20});
-      restart(body);return;
-    }
+    if(Object.hasOwn(practiceDescriptions,mode)){startPractice(mode,region);return}
     takeoff(null);
   }
+  const practiceRegion=$("practiceRegion"),practiceMode=$("practiceMode");
+  for(const [i,[name]] of regions.entries())practiceRegion.add(new Option(name,String(i)));
+  practiceRegion.value=String(config.launch.region);
+  if(Object.hasOwn(practiceDescriptions,config.launch.mode))practiceMode.value=config.launch.mode;
+  const practiceHint=()=>$("practiceHint").textContent=practiceDescriptions[practiceMode.value];
+  practiceHint();on(practiceMode,"change",practiceHint);
+  $("homePractice").onclick=()=>{previousFocus=$("homePractice");show("practice")};
+  $("practiceBack").onclick=back;
+  $("practiceFly").onclick=()=>startPractice(practiceMode.value,Number(practiceRegion.value));
   $("play").onclick=play;
   for(const id of ["help","options","pauseHelp","pauseOptions"]){
     $(id).onclick=()=>{

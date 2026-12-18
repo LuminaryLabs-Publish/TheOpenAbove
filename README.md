@@ -6,7 +6,7 @@ Select Play to sprint off the summit, dive and settle into a glide. When the pro
 
 Hold F with S for an inside loop or W for an outside loop above 46 m/s. Hold Space as well for tucked flips. Q and E roll, A and D curve the path. Release the roll while holding F to hold a knife edge or inverted line. Complete another move within eight seconds to maintain the chain. Speed requires a dive. Repeated tricks give diminishing returns.
 
-Town run and Sky drop are implemented practice presets. Fly through the town square and deploy C early for landing, or use the sky drop to practice long high-speed chains. Touch controls include Freestyle and both rolls.
+Open Practice to choose a region and enter Air start, Paraglider, Bridge approach, Town run, or Sky drop. Fly through the town square and deploy C early for landing, or use the sky drop to practice long high-speed chains. Touch controls include Freestyle and both rolls.
 
 | Input | Ground | Air |
 |---|---|---|
