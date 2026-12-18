@@ -19,10 +19,17 @@ export function createWorldMap({getPosition,onVisit,signal}){
   info.textContent=item?`${item.name} · ${Math.round(item.y).toLocaleString()} m`:"";
   for(const p of pins.querySelectorAll("button"))p.setAttribute("aria-pressed",String(p.dataset.ledge===item?.id));
  }
- const move=(dx,dz)=>{const scale=scales[zoom];x+=dx*cellWidth*scale;z+=dz*cellLength*scale;draw()};
+ const move=(dx,dz)=>{const scale=scales[zoom];x+=dx*cellWidth*scale;z+=dz*cellLength*scale;draw(selected)};
+ function zoomBy(delta,anchorX=0,anchorZ=0){
+  const next=Math.max(0,Math.min(scales.length-1,zoom+delta));
+  if(next===zoom)return;
+  const portion=1-scales[next]/scales[zoom];
+  x+=anchorX*spanX*portion;z+=anchorZ*spanZ*portion;
+  zoom=next;draw(selected);
+ }
 
- listen(byId("atlasZoomIn"),"click",()=>{zoom=Math.max(0,zoom-1);draw()});
- listen(byId("atlasZoomOut"),"click",()=>{zoom=Math.min(scales.length-1,zoom+1);draw()});
+ listen(byId("atlasZoomIn"),"click",()=>zoomBy(-1));
+ listen(byId("atlasZoomOut"),"click",()=>zoomBy(1));
  listen(byId("atlasHere"),"click",()=>location(getPosition()));
  listen(byId("atlasHome"),"click",()=>location(summit));
  listen(visit,"click",()=>{if(selected)onVisit(selected)});
@@ -31,11 +38,13 @@ export function createWorldMap({getPosition,onVisit,signal}){
  function draw(keep=null){
   cancelAnimationFrame(pending);cancelAnimationFrame(reliefFrame);
   if(!open)return;
-  pins.replaceChildren();updateDetail(keep);
+  pins.replaceChildren();
   const rect={width:map.clientWidth,height:map.clientHeight},ratio=Math.max(.3,rect.width/Math.max(1,rect.height)),k=scales[zoom];
   const pixelRatio=Math.min(devicePixelRatio||1,2,Math.sqrt(config.atlas.maxPixels/Math.max(1,rect.width*rect.height)));
   const w=cnv.width=Math.max(1,Math.floor(rect.width*pixelRatio)),h=cnv.height=Math.max(1,Math.floor(rect.height*pixelRatio));
   spanX=cellWidth*4.3*k*Math.min(1,ratio/1.25);spanZ=spanX/ratio;
+  if(keep&&(Math.abs(keep.x-x)>spanX*.46||Math.abs(keep.z-z)>spanZ*.45))keep=null;
+  updateDetail(keep);
   byId("atlasZoomIn").disabled=zoom===0;byId("atlasZoomOut").disabled=zoom===scales.length-1;
   const km=n=>`${Math.abs(n/1000).toFixed(1)} km`;
   byId("atlasPosition").textContent=`${km(x)} ${x<0?"W":"E"} · ${km(z)} ${z<0?"N":"S"} · ${Math.round(spanX/1000)} km across`;
@@ -135,29 +144,35 @@ export function createWorldMap({getPosition,onVisit,signal}){
   const p={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
   if(p){e.preventDefault();move(...p);return}
   if(e.key==="Home"){e.preventDefault();location(summit)}
-  if(e.key==="+"||e.key==="="){e.preventDefault();zoom=Math.max(0,zoom-1);draw()}
-  if(e.key==="-"){e.preventDefault();zoom=Math.min(scales.length-1,zoom+1);draw()}
+  if(e.key==="+"||e.key==="="){e.preventDefault();zoomBy(-1)}
+  if(e.key==="-"){e.preventDefault();zoomBy(1)}
  });
  listen(window,"resize",()=>{if(open)draw(selected)});
  listen(map,"pointerdown",e=>{
   if(e.target.closest("button")||e.button!==0)return;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY};map.setPointerCapture(e.pointerId);map.classList.add("dragging");
  });
+ function panPreview(dx=0,dz=0){
+  cnv.style.translate=pins.style.translate=dx||dz?`${dx}px ${dz}px`:"";
+ }
+ listen(map,"pointermove",e=>{
+  if(e.pointerId===drag?.id)panPreview(e.clientX-drag.x,e.clientY-drag.y)
+ });
  const finish=e=>{
   if(e.pointerId!==drag?.id)return;
-  const p=drag;drag=null;map.classList.remove("dragging");
+  const p=drag;drag=null;panPreview();map.classList.remove("dragging");
   const dx=e.clientX-p.x,dz=e.clientY-p.y;
   if(e.type!=="pointerup")return;
   if(Math.hypot(dx,dz)>9){
-   x-=dx*spanX/map.clientWidth;z-=dz*spanZ/map.clientHeight;draw();
+   x-=dx*spanX/map.clientWidth;z-=dz*spanZ/map.clientHeight;draw(selected);
   }else if(selected){updateDetail(null);map.focus({preventScroll:true})}
  };
  for(const e of ["pointerup","pointercancel","lostpointercapture"])listen(map,e,finish);
  listen(map,"wheel",e=>{
   e.preventDefault();
   if(Math.abs(e.deltaY)<5)return;
-  const next=Math.max(0,Math.min(scales.length-1,zoom+Math.sign(e.deltaY)));
-  if(next!==zoom){zoom=next;draw()}
+  const rect=map.getBoundingClientRect();
+  zoomBy(Math.sign(e.deltaY),(e.clientX-rect.left)/rect.width-.5,(e.clientY-rect.top)/rect.height-.5);
  });
- return {open(){open=true;location(getPosition());},close(){open=false;drag=null;map.classList.remove("dragging");cancelAnimationFrame(pending);cancelAnimationFrame(reliefFrame)}};
+ return {open(){open=true;location(getPosition());},close(){open=false;drag=null;panPreview();map.classList.remove("dragging");cancelAnimationFrame(pending);cancelAnimationFrame(reliefFrame)}};
 }

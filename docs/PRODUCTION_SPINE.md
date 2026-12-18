@@ -16,7 +16,7 @@
 | 1 | Reconcile shipped features, undo stale documentation promises, and establish one current navigation point. | Implemented |
 | 2 | Put the shipped practice launch modes in reach without adding tuning knobs to Options. | Implemented |
 | 3 | Make Retry repeat the exact kind of flight the player picked. | Implemented |
-| 4 | Keep atlas zoom centered on the point under the pointer and make navigation preserve context. | Pending |
+| 4 | Keep atlas zoom centered on the point under the pointer and make navigation preserve context. | Implemented |
 | 5 | Improve atlas relief readability at distance and at zoom-in without unbounded work. | Pending |
 | 6 | Keep atlas and pause focus and camera state coherent through transitions. | Pending |
 | 7 | Persist the existing four player preferences without restoring removed toggles. | Pending |
