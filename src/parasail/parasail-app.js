@@ -168,6 +168,7 @@ export function startParasail(){
   const prefs={...config.audio,look:true,mute:false,reduced:matchMedia("(prefers-reduced-motion:reduce)").matches};
   let flight=spawn(),paused=false,disposed=false,frame=0,last=performance.now(),acc=0;
   let yawView=0,viewDistance=4,orbit=0,vertical=0,helmet=false;
+  let practiceStart=null;
   let crashTime=0,stage="home",panel="",previousFocus=null,launchLedge=null,mapFrom="";
   const input=controls(()=>!paused&&stage!=="home"&&stage!=="impact");
   const touchScreen=matchMedia("(pointer:coarse),(max-width:700px)");
@@ -313,7 +314,7 @@ export function startParasail(){
     restart(ledgeBody(ledge),ledge);
   }
   function takeoff(ledge=launchLedge){
-    stage="launch";launchLedge=ledge;run=session();blend=0;
+    practiceStart=null;stage="launch";launchLedge=ledge;run=session();blend=0;
     flight=ledge?ledgeBody(ledge):spawn();acc=0;last=performance.now();show("");
   }
   for(const id of ["homeAtlas","flightAtlas","lossAtlas","pauseAtlas"])$(id).onclick=openAtlas;
@@ -392,10 +393,11 @@ export function startParasail(){
     sky:"Start high with room to build speed and link tricks."
   };
   function startPractice(mode,region){
-    if(["bridge","town","sky"].includes(mode)){restart(practice(region,mode==="sky",mode==="bridge"));return}
+    const start={mode,region};
+    if(["bridge","town","sky"].includes(mode)){restart(practice(region,mode==="sky",mode==="bridge"),null,start);return}
     const body=airStart(region);
     if(mode==="paraglider")Object.assign(body,{mode:"glide",inflation:1,vz:body.wind.z-20,vy:-3,airspeed:20});
-    restart(body);
+    restart(body,null,start);
   }
   function play(){
     if(stage!=="home"||paused)return;
@@ -441,10 +443,10 @@ export function startParasail(){
   $("sensitivity").value=config.flight.sensitivity;
   $("invert").checked=config.flight.invertPitch;
   $("hint").classList.toggle("classic",config.flight.steering==="classic");
-  $("walk").onclick=()=>restart(flight);
-  function restart(body,ledge=null){
+  $("walk").onclick=()=>restart(flight,launchLedge,practiceStart);
+  function restart(body,ledge=null,start=null){
     pauseHeld=false;pauseShot.reset();shownCamera=camera;
-    launchLedge=ledge;
+    launchLedge=ledge;practiceStart=start;
     run=session();blend=0;
     stage=body?.mode?"free":"home";
     flight=stage==="free"?body:spawn();
@@ -452,7 +454,11 @@ export function startParasail(){
     orbit=vertical=yawView=acc=0;viewDistance=4;helmet=false;previousFocus=null;
     show("");draw(0);
   }
-  function retry(){if(launchLedge){takeoff();return}restart();play()}
+  function retry(){
+    if(launchLedge){takeoff();return}
+    if(practiceStart){startPractice(practiceStart.mode,practiceStart.region);return}
+    restart();play();
+  }
   $("retry").onclick=retry;
   $("exit").onclick=()=>restart();
   on(window,"keydown",e=>{
@@ -466,7 +472,7 @@ export function startParasail(){
     }
     if(e.code==="Escape"){back();return}
     if(paused||stage==="home")return;
-    if(e.code==="KeyR"){if(launchLedge)visitLedge(launchLedge);else restart();return}
+    if(e.code==="KeyR"){if(launchLedge)visitLedge(launchLedge);else if(practiceStart)retry();else restart();return}
     if(e.code==="KeyV"&&stage!=="launch")helmet=!helmet;
     if(!paused)audio.active(true,prefs);
   });
