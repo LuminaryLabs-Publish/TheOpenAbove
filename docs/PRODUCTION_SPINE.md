@@ -19,7 +19,7 @@
 | 4 | Keep atlas zoom centered on the point under the pointer and make navigation preserve context. | Implemented |
 | 5 | Improve atlas relief readability at distance and at zoom-in without unbounded work. | Implemented |
 | 6 | Return focus to the actual atlas opener and keep keyboard navigation in the active panel. | Implemented |
-| 7 | Persist the existing four player preferences without restoring removed toggles. | Pending |
+| 7 | Persist the existing four player preferences without restoring removed toggles. | Implemented |
 | 8 | Improve wing-tip trails and backpack smoke readability without a second effect system. | Pending |
 | 9 | Stop stable distant lighting and terrain from paying the same shadow cost as a fast low pass. | Pending |
 | 10 | Give players a useful run breakdown and reconcile the final remaining boundaries. | Pending |

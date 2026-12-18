@@ -1,4 +1,5 @@
 import "./canopy-ui.css";
+import {readPlayerPreferences,savePlayerPreferences} from "./player-preferences.js";
 import {dressChuteButtons} from "./chute-icon.js";
 import {createWorldMap} from "./world-map.js";
 import {ledgeBody} from "./ledge-catalog.js";
@@ -165,7 +166,9 @@ export function startParasail(){
   const currents=streamers(scene),ribbons=createWindStreaks(scene),wake=slipstream(scene),audio=flightSound();
   const board=scoreboard(),acroCamera=new THREE.Quaternion(),acroArm=new THREE.Vector3();
   let run=session(),blend=0;
-  const prefs={...config.audio,look:true,mute:false,reduced:matchMedia("(prefers-reduced-motion:reduce)").matches};
+  const playerPrefs=readPlayerPreferences(suitStorage,{sensitivity:config.flight.sensitivity,
+    invert:config.flight.invertPitch,mute:false,reduced:matchMedia("(prefers-reduced-motion:reduce)").matches});
+  const prefs={...config.audio,look:true,mute:playerPrefs.mute,reduced:playerPrefs.reduced};
   let flight=spawn(),paused=false,disposed=false,frame=0,last=performance.now(),acc=0;
   let yawView=0,viewDistance=4,orbit=0,vertical=0,helmet=false;
   let practiceStart=null;
@@ -442,8 +445,13 @@ export function startParasail(){
   for(const field of suitInputs)on(field,"input",()=>changeSuitColors({...suitColors,[field.dataset.suitColor]:field.value}));
 
   on(touchScreen,"change",syncUI);
-  $("sensitivity").value=config.flight.sensitivity;
-  $("invert").checked=config.flight.invertPitch;
+  $("sensitivity").value=playerPrefs.sensitivity;
+  $("invert").checked=playerPrefs.invert;
+  $("mute").checked=playerPrefs.mute;
+  const persistPrefs=()=>savePlayerPreferences(suitStorage,{sensitivity:Number($("sensitivity").value),
+    invert:$("invert").checked,mute:prefs.mute,reduced:prefs.reduced});
+  on($("sensitivity"),"change",persistPrefs);
+  on($("invert"),"change",persistPrefs);
   $("hint").classList.toggle("classic",config.flight.steering==="classic");
   $("walk").onclick=()=>restart(flight,launchLedge,practiceStart);
   function restart(body,ledge=null,start=null){
@@ -558,10 +566,10 @@ export function startParasail(){
   $("motion").checked=prefs.reduced;
   const applyMotion=()=>{prefs.reduced=$("motion").checked;document.body.classList.toggle("reduced",prefs.reduced)};
   $("motion").onchange=()=>{
-    applyMotion();
+    applyMotion();persistPrefs();
     if(pauseHeld)renderWorld(pauseShot.pausedFrame(camera,performance.now(),prefs.reduced),true);
   };applyMotion();
-  $("mute").onchange=()=>{prefs.mute=$("mute").checked;audio.active(!paused&&stage!=="home"&&stage!=="impact",prefs)};
+  $("mute").onchange=()=>{prefs.mute=$("mute").checked;persistPrefs();audio.active(!paused&&stage!=="home"&&stage!=="impact",prefs)};
   function loop(now){
     if(disposed)return;
     const dt=clamp((now-last)/1000,0,.16);last=now;
