@@ -1,6 +1,8 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import {join} from "node:path";
+const proof=process.env.FLIGHT_PROOF??"artifacts";
 import assert from "node:assert/strict";
 import { configFixture } from "./browser-config-fixture.mjs";
 import { regions } from "../src/parasail/wilderness.js";
@@ -49,8 +51,8 @@ try {
   assert.equal(startState.flight.mode,"ground");
   assert.ok(startState.atmosphere.drawDistance>=40000);
   assert.ok(!("log" in startState||"combo" in startState||"score" in startState));
-  mkdirSync("artifacts",{recursive:true});
-  await page.screenshot({path:"artifacts/summit.jpg"});
+  mkdirSync(proof,{recursive:true});
+  await page.screenshot({path:join(proof,"summit.jpg")});
   assert.equal(startState.stage,"home");
   await page.keyboard.down("w");await flyFor(.3);await page.keyboard.up("w");
   assert.equal((await state()).flight.speed,0);
@@ -69,12 +71,14 @@ try {
   await page.waitForFunction(()=>GameHost.getState().stage==="guide",null,{timeout:90000});
   await flyFor(.5);
   assert.equal((await state()).flight.mode,"wingsuit");
-  await page.screenshot({path:"artifacts/guide.jpg"});
+  await page.screenshot({path:join(proof,"guide.jpg")});
   // Dive between the summit spurs before banking clear of the eastern wall.
+  const beforeDive=await state();
   await page.keyboard.down("w");await flyFor(.65);
   assert.equal((await state()).stage,"free");
   assert.equal(await page.locator("#hint").getAttribute("aria-hidden"),"true");
-  assert.ok((await state()).flight.pitch < -1.1);
+  const onset=await state();
+  assert.ok(onset.flight.pitch<beforeDive.flight.pitch-.18&&onset.flight.vy<beforeDive.flight.vy-3);
   await page.keyboard.up("w");
   await page.keyboard.down("Space");await flyFor(6.35);
   const dive=await state();
@@ -86,8 +90,10 @@ try {
   await flyFor(2.2);
   const recovery=await state();
   assert.equal(recovery.flight.mode,"wingsuit");
-  assert.ok(recovery.flight.y>low.flight.y&&recovery.flight.airspeed<dive.flight.airspeed);
-  await page.screenshot({path:"artifacts/recovery.jpg"});
+  assert.ok(recovery.flight.y>low.flight.y&&recovery.flight.vy>10);
+  assert.equal(recovery.flight.diveRelease.serial,1);
+  assert.ok(recovery.flight.airspeed>dive.flight.airspeed*.8&&Math.abs(recovery.flight.airspeed-dive.flight.airspeed)<30);
+  await page.screenshot({path:join(proof,"recovery.jpg")});
   await page.keyboard.up("s");
   await page.keyboard.press("c");await flyFor(1.8);
   assert.equal((await state()).flight.mode,"glide");
@@ -111,7 +117,7 @@ try {
   const b=await page.locator("#up").boundingBox();
   await page.mouse.move(b.x+12,b.y+10);await page.mouse.down();await flyFor(.7);await page.mouse.up();
   assert.equal((await state()).stage,"free");
-  await page.screenshot({path:"artifacts/parasail-smoke.png"});
+  await page.screenshot({path:join(proof,"parasail-smoke.png")});
   // Run the two temporary practice builds after the main player closes.
   // Concurrent WebGL scenes can starve input on software-rendered runners.
   await page.close();

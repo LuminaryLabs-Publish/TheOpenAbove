@@ -42,7 +42,9 @@ function createWindStreaks(scene){
   });
   scene.add(mesh);
   const box={min:[0,0,0],max:[0,0,0]};
-  function update(state,inside,reduced){
+  const gaze=new THREE.Vector3(),toward=new THREE.Vector3();
+  function update(state,inside,reduced,camera){
+    camera.getWorldDirection(gaze);
     let written=0;
     for(let i=0;i<(reduced?120:count);i++){
       const seed=seeds[i];
@@ -65,11 +67,14 @@ function createWindStreaks(scene){
       box.min[0]=x-120;box.min[1]=y-120;box.min[2]=z-120;
       box.max[0]=x+120;box.max[1]=y+120;box.max[2]=z+120;
       if(!inside(box))continue;
+      const offAxis=1-gaze.dot(toward.set(x,y,z).sub(camera.position).normalize());
+      const side=THREE.MathUtils.smoothstep(offAxis,.027,.20);
+      if(!side)continue;
       vector.set(w.x,w.y,w.z).normalize();
       dummy.position.set(x,y,z);
       dummy.quaternion.setFromUnitVectors(axis,vector);
-      const length=seed.length+(Math.max(0,w.lift)*7);
-      const near=fade*THREE.MathUtils.smoothstep(Math.hypot(x-state.x,y-state.y,z-state.z),45,320);
+      const length=(seed.length+(Math.max(0,w.lift)*7))*(1+.42*(state.diveRelease?.strength??0));
+      const near=side*fade*THREE.MathUtils.smoothstep(Math.hypot(x-state.x,y-state.y,z-state.z),48,310);
       dummy.scale.set((i<130?.79:1.15)*near,length*(.42+.58*near),.94*near);
       dummy.updateMatrix();mesh.setMatrixAt(written,dummy.matrix);mesh.setColorAt(written++,colors[w.y>1.7?2:w.y<0?1:0]);
     }
@@ -199,8 +204,8 @@ export function startParasail(){
     flight.trickAge=run.state.time-(run.state.event?.time??-100);
     terrain(flight);
     const buffet=reduced?0:THREE.MathUtils.smoothstep(flight.airspeed,35,125);
-    canopy.update(flight,buffet);wake(flight,canopy,reduced);
-    puffs(flight,canopy,dt,reduced);
+    canopy.update(flight,buffet);
+    puffs(flight,dt,reduced);
     const started=stage!=="home";
     const intro=started?(stage==="launch"&&!reduced?1-THREE.MathUtils.smoothstep(flight.elapsed,0,1.4):0):1;
     if(!looking){
@@ -223,7 +228,7 @@ export function startParasail(){
     // Follow the velocity in a dive. Keep the horizon readable when pulling up.
     const tilt=(suit?clamp(flight.pitch,-1.29,.61):0);
     const pitchLead=intent.trim*(suit?.34:.12);
-    const elevation=clamp(vertical-pitchLead+(flight.grounded?.21:.34-.88*tilt-.08*near),-1.39,1.52);
+    const elevation=clamp(vertical-pitchLead+(flight.grounded?.21:.32-.71*tilt-.08*near),-1.39,1.52);
     const back=viewDistance*Math.cos(elevation)*(1-reach)+viewDistance*reach*Math.cos(vertical);
     const up=(.38+viewDistance*Math.sin(elevation))*(1-reach)+(4+viewDistance*(.22+Math.sin(vertical)))*reach;
     camera.position.set(flight.x-sin*back,flight.y+up,flight.z+cos*back);
@@ -257,7 +262,7 @@ export function startParasail(){
       camera.quaternion.slerp(q,blend);
     }
     board.render({...run.state,speed:flight.airspeed},manual()&&!flight.grounded);
-    camera.fov=lens(reduced?0:flight.airspeed,dt,reduced||!started);
+    camera.fov=lens(flight.airspeed,dt,!started,camera.aspect,helmet,reduced);
     camera.updateProjectionMatrix();
     for(const zone of layers){
       zone.dx=22000*Math.round((flight.x-zone.x)/22000);
@@ -265,9 +270,10 @@ export function startParasail(){
       zone.x+=zone.dx;zone.z+=zone.dz;
     }
     clouds.update(flight.elapsed,reduced,mist);
-    ribbons.update(flight,()=>true,reduced);
+    ribbons.update(flight,()=>true,reduced,camera);
     currents(flight,camera,reduced);
     const view=pauseShot.returnFrame(camera,flight,performance.now(),prefs.reduced);
+    wake(flight,canopy,reduced,view);
     renderWorld(view,view!==camera);
     if(stage==="launch"&&flight.elapsed>.36)$("home").hidden=true;
     const label=(id,t)=>{const node=$(id).querySelector(".chute-label")??$(id);if(node.textContent!==t)node.textContent=t};
@@ -395,7 +401,7 @@ export function startParasail(){
     run=session();blend=0;
     stage=body?.mode?"free":"home";
     flight=stage==="free"?body:spawn();
-    lens(prefs.reduced?0:flight.airspeed,0,true);
+    lens(flight.airspeed,0,true,camera.aspect,helmet,prefs.reduced);
     orbit=vertical=yawView=acc=0;viewDistance=4;helmet=false;previousFocus=null;
     show("");draw(0);
   }

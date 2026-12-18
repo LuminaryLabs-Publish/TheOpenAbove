@@ -1,19 +1,28 @@
-// Vertical field of view in degrees. Airspeed is in m/s.
-export function flightFov(){
-  let angle=70,velocity=0;
-  return (speed,dt,reset=false)=>{
-    const x=Math.min(1,Math.max(0,(speed-25)/100));
-    const target=70+40*x*x*(3-2*x);
-    if(reset){velocity=0;return angle=target}
-    // Exact critically damped spring, 0.25 s smoothing time.
-    const omega=8, decay=Math.exp(-omega*dt);
-    const offset=angle-target, slope=velocity+omega*offset;
-    angle=target+(offset+slope*dt)*decay;
-    velocity=(velocity-omega*slope*dt)*decay;
-    return Math.min(110,Math.max(70,angle));
-  };
-}
+import config from "./gameplay-config.json" with {type:"json"};
+const radians=Math.PI/180;
+export const horizontalFov=(vertical,aspect)=>2*Math.atan(Math.tan(vertical*radians*.5)*aspect)/radians;
+const verticalFov=(horizontal,aspect)=>2*Math.atan(Math.tan(horizontal*radians*.5)/aspect)/radians;
 
+// Keep one continuous, damped horizontal chase angle. Three.js expects vertical.
+export function flightFov(){
+ const {horizontalMin,horizontalMax,helmetMax,response,speedBegin,speedExponent}=config.flight.lens;
+ let angle=horizontalMin,velocity=0;
+ return (speed,dt,reset=false,aspect=16/9,helmet=false,reduced=false)=>{
+  const x=Math.max(0,Math.min(1,(speed-speedBegin)/(config.flight.suit.maxSpeed-speedBegin)));
+  const cap=helmet?helmetMax:horizontalMax;
+  const target=horizontalMin+(cap-horizontalMin)*x**speedExponent;
+  if(reset||reduced){velocity=0;angle=reduced?horizontalMin:target}
+  else{
+   const decay=Math.exp(-response*dt),offset=angle-target,slope=velocity+response*offset;
+   angle=target+(offset+slope*dt)*decay;
+   velocity=(velocity-response*slope*dt)*decay;
+  }
+  const horizontal=Math.min(cap,Math.max(horizontalMin,angle));
+  const portrait=Math.min(.98,aspect/.95);
+  const framing=aspect>=.95?horizontal:horizontal*portrait+71*(1-portrait);
+  return Math.min(103,verticalFov(framing,Math.max(.25,aspect)));
+ };
+}
 // Sweep the chase arm, including the intermediate ridge, then damp its extension.
 export function chaseArm(ground,contact){
   let reach=1;

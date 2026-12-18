@@ -3,12 +3,12 @@
   "status": "validated-dependency",
   "engineSource": {
     "channel": "commit",
-    "commit": "02ed3cbebb6bb628fa1bb62fc629f40e71af419e",
+    "commit": "d5ca7f190cd3216e25c0af065a1de5e1dcbbb440",
     "repository": "https://github.com/LuminaryLabs-Dev/NexusEngine"
   },
-  "engineCommit": "02ed3cbebb6bb628fa1bb62fc629f40e71af419e",
+  "engineCommit": "d5ca7f190cd3216e25c0af065a1de5e1dcbbb440",
   "engineVersion": "0.0.5",
-  "generatedAt": "2026-12-16T00:40:15.379Z",
+  "generatedAt": "2026-12-18T08:23:39.117Z",
   "target": "vite-development",
   "sourceRecords": []
 }

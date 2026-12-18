@@ -1,0 +1,75 @@
+import config from "./gameplay-config.json" with {type:"json"};
+const p=config.flight.suit;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const unit=(x,y,z)=>{
+ const n=Math.hypot(x,y,z)||1;
+ return [x/n,y/n,z/n];
+};
+const spring=(a,b,d,k)=>a+(b-a)*(1-Math.exp(-k*d));
+
+export function clearDiveRelease(s){
+ if(!s.diveRelease)return;
+ s.diveRelease.dive=0;s.diveRelease.age=p.burst.seconds;s.diveRelease.strength=0;
+}
+
+// Integrate the taper over the step so its duration and total bonus are invariant at fixed Hz.
+export function releaseImpulse(s,speed,sink,pull,tucked,eligible,dt){
+ const cfg=p.burst;
+ const q=s.diveRelease??={dive:0,age:cfg.seconds,serial:0,strength:0};
+ if(!eligible){clearDiveRelease(s);return 0}
+ if(q.age>=cfg.seconds){
+  if(sink>=cfg.minDescent&&speed>=cfg.minAirspeed&&pull<.15)
+   q.dive=Math.min(cfg.minDiveSeconds,q.dive+dt);
+  else if(q.dive>=cfg.minDiveSeconds-1e-7&&pull>=cfg.pullThreshold&&!tucked&&speed>=cfg.minAirspeed){
+   q.dive=0;q.age=0;q.serial++;
+  }else q.dive=Math.max(0,q.dive-dt*1.8);
+ }
+ if(q.age>=cfg.seconds){q.strength=0;return 0}
+ const before=1-q.age/cfg.seconds;
+ q.age=Math.min(cfg.seconds,q.age+dt);
+ const after=1-q.age/cfg.seconds;
+ q.strength=after*after;
+ return cfg.deltaSpeed*(before**3-after**3);
+}
+
+// Air-relative suit forces. Lift is a rotation of the air vector, never thrust.
+export function advanceSuit(s,w,{pull,tuck,flare,course,dt,loop}){
+ const x=s.vx-w.x,y=s.vy-w.y,z=s.vz-w.z;
+ const v=Math.hypot(x,y,z),h=Math.hypot(x,z),path=Math.atan2(y,h);
+ const control=clamp(pull??0,-1,1),spread=s.suitSpread=spring(s.suitSpread??1,tuck?.08:1,dt,9);
+ // Trim offsets the component of gravity perpendicular to the air path.
+ // Control requests an incidence correction, not a canned velocity or a climb.
+ const targetPath=tuck?p.tuckPitch:control<0?
+  p.trimPitch+(p.trimPitch-p.spreadDivePitch)*control:
+  p.trimPitch+(p.pulloutPitch-p.trimPitch)*control;
+ const exposure=.55+.45*spread;
+ const trim=clamp(9.81*Math.cos(path)/Math.max(1,p.liftRate*v*v*exposure),0,.17);
+ const targetAttack=clamp(trim+(targetPath-path)*(tuck?.79:control<-.6?.65:.51),-.42,.42);
+ const attack=spring(s.angleOfAttack??targetAttack,targetAttack,dt,p.pitchResponse);
+ const stall=1-.23*clamp((Math.abs(attack)-.32)/.10,0,1);
+ const lift=clamp(p.liftRate*v*v*attack*exposure*stall,-145,165);
+ const roll=clamp(-s.bank,-1,1)*p.rollAuthority;
+ const sin=Math.sin(course),cos=Math.cos(course),ch=Math.cos(path);
+ const old=[sin*ch,Math.sin(path),-cos*ch];
+ const up=[-sin*Math.sin(path),ch,cos*Math.sin(path)];
+ let direction=loop?[sin*Math.cos(loop.angle),Math.sin(loop.angle),-cos*Math.cos(loop.angle)]:
+  unit(old[0]+(up[0]*Math.cos(roll)+cos*Math.sin(roll))*lift*dt/Math.max(9,v),
+       old[1]+up[1]*Math.cos(roll)*lift*dt/Math.max(9,v),
+       old[2]+(up[2]*Math.cos(roll)+sin*Math.sin(roll))*lift*dt/Math.max(9,v));
+ // Finite exposure to gusts; use local wind for angle/speed and never add it twice.
+ const resistance=p.tuckDrag+(p.glideDrag-p.tuckDrag)*spread+p.inducedDrag*attack*attack*spread;
+ const drag=Math.min(v,dt*(v*v*resistance+(flare?config.flight.flareDrag*v:0)));
+ const bonus=releaseImpulse(s,v,-y,control,tuck,!flare&&!loop&&!s.impact,dt);
+ const k=Math.max(0,v-drag+bonus);
+ const gravity=9.81*dt;
+ let ax=direction[0]*k,ay=direction[1]*k-gravity,az=direction[2]*k;
+ const speed=Math.hypot(ax,ay,az);
+ // Recovery above the design ceiling is gradual; never clip earned velocity on expiry.
+ if(speed>p.maxSpeed){
+  const next=Math.max(p.maxSpeed,speed-(speed-p.maxSpeed)*clamp(dt*2.7,0,1)),factor=next/speed;
+  ax*=factor;ay*=factor;az*=factor;
+ }
+ s.recoveryLift=clamp((lift-9.81)/19,0,1);
+ s.angleOfAttack=attack;
+ return {vx:w.x+ax,vy:w.y+ay,vz:w.z+az,airspeed:Math.hypot(ax,ay,az),pitch:loop?loop.angle:Math.atan2(ay,Math.hypot(ax,az))};
+}

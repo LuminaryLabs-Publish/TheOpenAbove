@@ -1,4 +1,6 @@
 import config from "./gameplay-config.json" with {type:"json"};
+import {fixedStepSolver} from "nexusengine/domains/physics/solver";
+import {advanceSuit,clearDiveRelease} from "./suit-forces.js";
 import {advanceStride} from "./stride.js";
 import {attitude,orientation} from "../domains/parasailing/freestyle/attitude.js";
 import {ride} from "./current.js";
@@ -45,6 +47,7 @@ export function step(s,c,d=1/120){
  }
  s.launch+=d;
  if(c.toggle){
+  clearDiveRelease(s);s.angleOfAttack=undefined;s.suitSpread=undefined;
   if(s.mode==="glide"||s.mode==="opening"){s.mode="wingsuit";s.serial++;s.inflation=0;s.canopyCollapse=0;s.launch=config.launch.launchAssistSeconds}
   else s.mode="opening";
  }
@@ -60,7 +63,7 @@ export function step(s,c,d=1/120){
  // Couple to changes in local wind, never add the same steady wind twice.
  const manual=!c.automatic&&!canopy&&s.launch>=config.launch.launchAssistSeconds;
  if(manual){
-  const response=tuck?.28:.72;
+  const response=config.flight.suit.gustResponse*(tuck?.55:1);
   s.vx+=(w.x-previous.x)*response;
   s.vy+=(w.y-previous.y)*response;
   s.vz+=(w.z-previous.z)*response;
@@ -84,48 +87,42 @@ export function step(s,c,d=1/120){
  if(loop)course=loop.heading;
  s.course=course;
  const flare=!!c.brake&&!tuck;
- const aim=tuck?-1.535:canopy?-.19+.14*pull+.13*Number(flare):
-   -.16+pull*(pull<0?1.26:.19+.99*clamp((v-34)/45))+.32*Number(flare);
- const authority=canopy?1:loading;
- const angle=loop?loop.angle:pitch+(manual?clamp((aim-pitch)*5.6,-3.9,2.85):
-   clamp((aim-pitch)*2.6,-1.9,1.45))*d*authority;
- const drag=canopy?.00068+.00532*s.inflation**2:tuck?(manual?.00032:.00043):(.00068+.00014*s.bank**2)*(1-.48*s.carry);
- // Redirect airspeed with lift. Gravity and drag alone change its magnitude.
- s.recoveryLift=canopy?0:clamp((angle-pitch)/d)*loading;
- // Arcade gravity ramps up in a committed dive, then releases on pullout.
- const steep=manual&&(tuck||pull<0)?clamp((-sin(angle)-.42)/.56):0;
- const gravity=9.81+steep*(tuck?config.flight.tuckGravity:config.flight.diveGravity);
- // A chain reduces drag, never adds thrust. Respect earned speed on decay.
- const multiplier=Math.max(1,Math.min(config.scoring.maxMultiplier,c.multiplier||1));
- const limit=config.flight.speedLimit*multiplier;
- const resistance=canopy?drag:drag/(multiplier**3);
- const change=(loop?0:current.drive)-(loop?9.81:gravity)*sin(angle)*authority-resistance*v*v-(flare?config.flight.flareDrag*v:0);
- const ceiling=Math.max(limit,s.airspeed-(s.airspeed-limit)*d*1.5);
- const speed=clamp(v+d*change,0,ceiling);
- const planar=cos(angle)*speed;
- s.vx=w.x+sin(course)*planar+cos(course)*current.drift*d;s.vz=w.z-cos(course)*planar+sin(course)*current.drift*d;
- s.vy=w.y+sin(angle)*speed+d*current.rise-9.81*d*(1-authority);
- s.airspeed=hypot(planar,s.vy-w.y);
- if(s.airspeed>ceiling){
-  const k=ceiling/s.airspeed;
-  s.vx=w.x+(s.vx-w.x)*k;s.vy=w.y+(s.vy-w.y)*k;s.vz=w.z+(s.vz-w.z)*k;
-  s.airspeed=ceiling;
+ if(manual){
+  Object.assign(s,advanceSuit(s,w,{pull,tuck,flare,course,dt:d,loop}));
+ }else{
+  clearDiveRelease(s);
+  // Keep the initial fall / automatic entry and the deployed canopy envelopes unchanged.
+  const aim=tuck?-1.535:canopy?-.19+.14*pull+.13*Number(flare):
+    -.16+pull*(pull<0?1.26:.19+.99*clamp((v-34)/45))+.32*Number(flare);
+  const authority=canopy?1:loading;
+  const angle=pitch+clamp((aim-pitch)*2.6,-1.9,1.45)*d*authority;
+  const drag=canopy?.00068+.00532*s.inflation**2:tuck?.00043:(.00068+.00014*s.bank**2);
+  const speed=clamp(v+d*(-9.81*sin(angle)*authority-drag*v*v-(flare?config.flight.flareDrag*v:0)),0,
+    Math.max(config.flight.speedLimit,s.airspeed));
+  const planar=cos(angle)*speed;
+  s.vx=w.x+sin(course)*planar;s.vz=w.z-cos(course)*planar;
+  s.vy=w.y+sin(angle)*speed-9.81*d*(1-authority);
+  s.airspeed=hypot(planar,s.vy-w.y);s.pitch=atan2(s.vy-w.y,planar);
+  s.recoveryLift=0;
  }
- s.pitch=loop?loop.angle:atan2(s.vy-w.y,planar);
+ const speed=s.airspeed;
  s.frameQ=orientation(s.course,s.pitch+(s.flip||0),s.twist||0);
  s.horizontalSpeed=hypot(s.vx,s.vz);s.pressure=loading;
  s.canopyCollapse=approach(s.canopyCollapse,canopy&&c.collapse?1:0,2);
  s.vy-=s.canopyCollapse*d*65;
  // Bound travel between collision samples, even through a thin cable or crest.
- const steps=Math.max(1,Math.ceil(hypot(s.vx,s.vy,s.vz)*d/.65));
+ const advance=()=>fixedStepSolver([{position:[s.x,s.y,s.z],velocity:[s.vx,s.vy,s.vz],inverseMass:1}],{delta:d,step:d,limit:1}).bodies[0].position;
+ let end=advance();
+ const span=[end[0]-s.x,end[1]-s.y,end[2]-s.z];
+ const steps=Math.max(1,Math.ceil(hypot(...span)/.65));
  let obj=null;
  for(let i=1;i<=steps;i++){
-  const a=d*(i-1)/steps,b=d*i/steps;
-  const x=s.x+s.vx*b,y=s.y+s.vy*b,z=s.z+s.vz*b;
-  obj=contact(s.x+s.vx*a,s.y+s.vy*a,s.z+s.vz*a,x,y,z);
+  const a=(i-1)/steps,b=i/steps;
+  const x=s.x+span[0]*b,y=s.y+span[1]*b,z=s.z+span[2]*b;
+  obj=contact(s.x+span[0]*a,s.y+span[1]*a,s.z+span[2]*a,x,y,z);
   if(obj)break;
   if(speed>config.flight.speedLimit&&i<steps&&y<ground(x,z)+1.04){
-   Object.assign(s,{x,y:ground(x,z)+1.04,z,crash:true,impact:.45});return;
+   Object.assign(s,{x,y:ground(x,z)+1.04,z,crash:true,impact:.45});clearDiveRelease(s);return;
   }
  }
  if(obj){
@@ -136,14 +133,15 @@ export function step(s,c,d=1/120){
   const closing=obj.kind==="cable"?hypot(s.vy,s.vz):Math.max(-inward,
    s.y>=obj.y+obj.h-.5?-s.vy:0);
   if(speed>203||closing>(obj.kind==="tree"?26:19)){
-   s.crash=true;s.impact=.45;return;
+   s.crash=true;s.impact=.45;clearDiveRelease(s);return;
   }
   s.vx-=1.23*inward*nx/len;s.vz-=1.23*inward*nz/len;
   if(!s.impact){s.kick=.18;s.impact=.45;s.vx*=.78;s.vz*=.78}
   if(s.y>=obj.y+obj.h-.3)s.vy=Math.max(3,-s.vy*.2);
   s.x+=nx/len*.095;s.z+=nz/len*.095;
+  clearDiveRelease(s);end=advance();
  }
- s.x+=s.vx*d;s.z+=s.vz*d;s.y+=s.vy*d;
+ [s.x,s.y,s.z]=end;
  const floor=ground(s.x,s.z);
  s.glide=s.y-floor;s.verticalRate=s.vy;
  // A pilot skimming a sheer wall can still be hundreds of metres above the valley.
@@ -175,6 +173,7 @@ export function step(s,c,d=1/120){
    s.y=floor+1.08;s.glide=1.08;return;
   }
   const hard=closing>14||s.vy< -14||s.horizontalSpeed>(floor===0?64:32);
+  clearDiveRelease(s);
   const landed=spawn();
   Object.assign(s,landed,{crash:hard,x:s.x,z:s.z,y:floor===0?.19:floor+1.04,water:floor===0,yaw:s.yaw,elapsed:s.elapsed,kick:hard?.18:0,impact:hard?.45:0,wind:w,held:c.collapse,serial:s.serial});
  }

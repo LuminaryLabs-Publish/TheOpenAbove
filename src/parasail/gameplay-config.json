@@ -14,9 +14,43 @@
     "touchGain": 1.8,
     "invertPitch": false,
     "speedLimit": 203,
-    "diveGravity": 7,
-    "tuckGravity": 9,
-    "flareDrag": 0.38
+    "flareDrag": 0.38,
+    "suit": {
+      "maxSpeed": 154,
+      "glideDrag": 0.00043,
+      "tuckDrag": 0.00028,
+      "liftRate": 0.037,
+      "inducedDrag": 0.0008,
+      "pitchResponse": 12.5,
+      "rollAuthority": 0.78,
+      "trimPitch": -0.127,
+      "spreadDivePitch": -1.487,
+      "tuckPitch": -1.565,
+      "pulloutPitch": 0.813,
+      "gustResponse": 0.12,
+      "burst": {
+        "seconds": 1,
+        "minDiveSeconds": 0.68,
+        "minDescent": 32,
+        "minAirspeed": 72,
+        "pullThreshold": 0.42,
+        "deltaSpeed": 8.5
+      }
+    },
+    "lens": {
+      "horizontalMin": 98,
+      "horizontalMax": 120,
+      "helmetMax": 108,
+      "response": 7.5,
+      "speedExponent": 2.25,
+      "speedBegin": 32
+    },
+    "wake": {
+      "trailSeconds": 0.53,
+      "smokeSeconds": 1.68,
+      "trailRate": 34,
+      "smokeRate": 24
+    }
   },
   "equipment": {
     "pilot": null,

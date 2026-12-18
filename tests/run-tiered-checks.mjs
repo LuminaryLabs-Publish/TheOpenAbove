@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 
 const suites = [
   "tests/summit.mjs",
+  "tests/suit-aerodynamics.mjs",
   "tests/stride.mjs",
   "tests/world-atlas.mjs",
   "tests/atlas-relief.mjs",

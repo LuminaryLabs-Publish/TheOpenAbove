@@ -240,8 +240,8 @@ export function particles(scene){
  void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(life.x*540./max(.2,-p.z),1.,130.);alpha=life.y;}`,
  fragmentShader:`varying float alpha;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.88,.94,1.,alpha*(1.-smoothstep(.08,.5,r)));}`});
  const mesh=new T.Points(g,material);mesh.frustumCulled=false;scene.add(mesh);
- const tip=new T.Vector3();let prev=0;
- return (s,rig,dt,reduced)=>{
+ let prev=0;
+ return (s,dt,reduced)=>{
   mesh.visible=!reduced;if(reduced){points.length=0;return}
   if(s.elapsed<prev)points.length=0;prev=s.elapsed;
   const emit=(x,y,z,r,t,a)=>points.push({x,y,z,r,t,life:t,a,wind:s.wind});
@@ -254,11 +254,6 @@ export function particles(scene){
   if(s.grounded&&s.speed>2||!s.grounded&&s.glide<6||s.impact>.28){
    const y=ground(s.x,s.z);
    for(let i=0;i<(s.grounded?1:7);i++)emit(s.x+Math.random()-.5,y+.15+Math.random()*.26,s.z+Math.random()-.5,y===0?.47:.24,.55,.74);
-  }
-  if(!s.grounded&&s.airspeed>65&&Math.abs(s.bank)>.65&&s.mode==="wingsuit"){
-   for(const arm of rig.arms){
-    arm.localToWorld(tip.set(0,.58,0));emit(tip.x,tip.y,tip.z,.14,.43,.36);
-   }
   }
   if(points.length>n)points.splice(0,points.length-n);
   let j=0;

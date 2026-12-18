@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import config from "../src/parasail/gameplay-config.json" with {type:"json"};
 import {session,practice} from "../src/parasail/freestyle.js";
 import {records,trickNames,flybyPoints} from "../src/domains/parasailing/freestyle/run.js";
 import {spawn,step} from "../src/parasail/traverse.js";
@@ -34,8 +35,8 @@ const interrupted=sky(2,i=>({roll:i<36?1:0,freestyle:i<36,lift:i<36?1:0}));
 assert.equal(interrupted.tricks,0);
 const decay=sky(15,i=>({roll:i<145?1:0}));
 assert.equal(decay.multiplier,1);assert.equal(decay.combo,0);
-const fast=sky(65,()=>({roll:1,collapse:true}));
-assert.equal(fast.maxSpeed,609);assert.equal(fast.peak,3);assert.equal(fast.multiplier,1);
+const fast=sky(265,()=>({roll:1,collapse:true}));
+assert.ok(fast.maxSpeed>100&&fast.maxSpeed<config.flight.suit.maxSpeed+config.flight.suit.burst.deltaSpeed);assert.equal(fast.peak,3);assert.equal(fast.multiplier,1);
 assert.ok(fast.finished&&!fast.landed);
 const town=fly(practice(0),9,()=>({}));
 assert.ok(town.counts["Town flyby"]&&town.points.flybys&&town.points.speed);
@@ -54,7 +55,7 @@ const storage={getItem:()=>data,setItem:(_,v)=>{data=v}};
 assert.equal(records(storage).score,0);
 records(storage,whole);assert.equal(records(storage).score,whole.score);
 assert.equal(session().state.score,0);
-console.log("12 maneuvers, interruption, deterministic replay, score ledger, decay, 609 m/s, crash, landing and records passed");
+console.log("12 maneuvers, interruption, deterministic replay, score ledger, decay, bounded speed, crash, landing and records passed");
 
 const styles=new Set();
 for(let i=0;i<20;i++){

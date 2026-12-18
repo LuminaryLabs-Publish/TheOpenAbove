@@ -8,7 +8,7 @@ const env={nearby,separation,town:(z,x)=>square(mesas(x,z),z)??(Math.abs(x)<500&
 export function session(){
  const run=createRun();
  return {...run,advance(s,input,dt=1/120){
-  step(s,{...input,multiplier:run.state.multiplier},dt);
+  step(s,input,dt);
   run.tick(s,dt,env);
  }};
 }

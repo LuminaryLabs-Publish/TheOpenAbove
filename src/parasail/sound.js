@@ -49,7 +49,7 @@ export function flightSound(){
     // Sound comes from the upwind side of the pilot.
     if(pan)set(-.65*Math.tanh((w.x*Math.cos(f.yaw)+w.z*Math.sin(f.yaw))/9),pan.pan,.18);
     const brakes=f.leftBrake+f.rightBrake;
-    const rush=(f.near||0)+.65*(f.flow||0)+.34*Math.abs(f.lean||0);
+    const rush=(f.near||0)+.65*(f.flow||0)+.34*Math.abs(f.lean||0)+.23*(f.diveRelease?.strength??0);
     set(300+speed*750+rush*640+Math.max(0,f.vy)*19,filter.frequency);
     set(p.wind*(.17+speed*.41+rush*.2+Math.min(.16,Math.abs(f.vy)*.02)),channels.wind.gain);
     set(p.fabric*(f.suit&&f.inflation===0?.65:f.inflation)*(.016+.1*(1-f.pressure)+.14*Math.min(1,f.recoveryLift)),channels.fabric.gain);

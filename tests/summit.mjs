@@ -168,39 +168,44 @@ function command(body,frames,input){
  return body;
 }
 const dive=command({...handoff},60,{lift:-1});
-assert.ok(dive.pitch < -1.2);
+assert.ok(dive.pitch<handoff.pitch-.20&&dive.vy<handoff.vy-4&&dive.airspeed>handoff.airspeed,"half-second aim response without snapping");
 command(dive,780,{lift:-1});
-assert.ok(dive.vy < -100 && !dive.grounded);
+assert.ok(dive.vy< -65&&!dive.grounded,"sustained spread dive gains energy");
 const tuck=command({...handoff},840,{collapse:true});
-assert.ok(tuck.vy < dive.vy-15);
-const entry=tuck.airspeed;
+assert.ok(tuck.pitch<dive.pitch-.04&&tuck.vy<dive.vy-2,"distinct fast tuck");
 command(tuck,120,{lift:1});
-assert.ok(tuck.pitch>.6 && tuck.vy>0 && tuck.airspeed<entry);
+const peak=tuck.airspeed;
+assert.equal(tuck.diveRelease.serial,1);
+command(tuck,150,{lift:1});
+assert.ok(tuck.pitch>.45&&tuck.vy>15&&tuck.airspeed<peak&&tuck.airspeed>peak*.8,"pullout redirects and retains momentum");
+assert.equal(tuck.diveRelease.serial,1);
 const bank=command({...handoff},60,{turn:1});
 assert.ok(bank.course>.75 && bank.airspeed>handoff.airspeed*.9);
 command(bank,30,{turn:-1});
 assert.ok(bank.bank>1);
 const gust=command({...handoff,wind:{...handoff.wind,x:handoff.wind.x-5}},1,{});
 const still=command({...handoff},1,{});
-assert.ok(gust.vx-still.vx>2.5 && gust.vx-still.vx<5);
+assert.ok(gust.vx-still.vx>.25&&gust.vx-still.vx<1,"a gust bends rather than snaps trajectory");
 }
 
 {
- const {flightFov}=await import("../src/parasail/flight-view.js");
+ const {flightFov,horizontalFov}=await import("../src/parasail/flight-view.js");
  for(const rate of [30,60,120]){
-  const lens=flightFov();
-  assert.equal(lens(0,0),70);
-  for(const [speed,target] of [[200,110],[75,90],[20,70]]){
-   let last=lens(speed,0);
+  const lens=flightFov(),aspect=16/9,measure=(speed,dt,reset=false,helmet=false,reduced=false)=>
+    horizontalFov(lens(speed,dt,reset,aspect,helmet,reduced),aspect);
+  assert.ok(Math.abs(measure(0,0)-98)<1e-8);
+  for(const [speed,target] of [[200,120],[93,98+22*.5**2.25],[20,98]]){
+   let last=measure(speed,0);
    for(let i=0;i<rate*3;i++){
-    const next=lens(speed,1/rate);
-    assert.ok(next>=70&&next<=110&&Math.abs(next-target)<=Math.abs(last-target)+1e-10);
+    const next=measure(speed,1/rate);
+    assert.ok(next>=98-1e-8&&next<=120+1e-8&&Math.abs(next-target)<=Math.abs(last-target)+1e-8);
     if(i===0)assert.ok(Math.abs(next-last)<2);
     last=next;
    }
    assert.ok(Math.abs(last-target)<1e-5);
   }
-  assert.equal(lens(0,.1,true),70);
+  assert.ok(Math.abs(measure(200,.1,true,true)-108)<1e-8);
+  assert.ok(Math.abs(measure(200,.1,false,false,true)-98)<1e-8);
  }
  const rig=createCanopyRider(),body=airStart(3);
  body.elapsed=1;
@@ -218,29 +223,28 @@ assert.ok(gust.vx-still.vx>2.5 && gust.vx-still.vx<5);
  rig.dispose();
 }
 
-// Same six-second dive. A straight line hits the central spur, both exits are flyable.
+// Measured from the same normal summit launch. The two slopes turn at
+// different rates across the sightline, so counterbank timing is asymmetric.
 {
  const approach=spawn();
  while(!readyToFly(approach)&&approach.elapsed<8)step(approach,launchInput(approach));
- for(let i=0;i<1560;i++)step(approach,{turn:0,lift:i<720?-1:0});
- assert.ok(!approach.grounded&&approach.airspeed>70);
- for(const direction of [-1,0,1]){
-  const pilot={...approach};
-  let peak=0,clearance=Infinity;
-  for(let n=0;n<840&&!pilot.grounded;n++){
-   const turn=n<30?direction:n>=160&&n<190?-direction:0;
+ for(let i=0;i<1620;i++)step(approach,{turn:0,lift:i<780?-1:0});
+ assert.ok(!approach.grounded&&!approach.crash&&approach.airspeed>70);
+ const routes=[];
+ for(const [direction,counterbank] of [[-1,200],[0,0],[1,90]]){
+  const pilot=structuredClone(approach);let peak=0,clearance=Infinity;
+  for(let n=0;n<840&&!pilot.grounded&&!pilot.crash;n++){
+   const turn=n<28?direction:n>=counterbank&&n<counterbank+28?-direction:0;
    step(pilot,{turn,lift:0});
-   peak=Math.max(peak,pilot.near);
-   clearance=Math.min(clearance,pilot.glide);
+   peak=Math.max(peak,pilot.near);clearance=Math.min(clearance,pilot.glide);
   }
-  if(!direction){
-   assert.ok(pilot.grounded&&pilot.impact>0&&pilot.crash);
-  }else{
-   assert.ok(!pilot.grounded&&pilot.airspeed>60&&pilot.z< -1500);
-   assert.ok(peak>.4&&clearance>50,"adjacent rock should trigger proximity above the floor");
-   assert.ok(direction*(pilot.x-65)>35);
-  }
+  if(!direction){assert.ok(pilot.grounded&&pilot.impact>0&&pilot.crash);continue;}
+  assert.ok(!pilot.grounded&&!pilot.crash&&pilot.airspeed>60&&pilot.z< -1500);
+  assert.ok(peak>.4&&clearance>50,"adjacent rock triggers proximity above the floor");
+  assert.ok(direction*(pilot.x-65)>35);
+  routes.push({direction,peak,clearance});
  }
+ console.log("Summit spur protected:",JSON.stringify(routes));
 }
 
 // Obstruction and current riding are independent of the renderer.

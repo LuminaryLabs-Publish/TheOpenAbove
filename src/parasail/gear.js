@@ -9,6 +9,8 @@ export function flightGear(rider,arms,legs){
   const m=new T.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;
  };
  const frame=new T.Group();rider.add(frame);
+ const smokePort=new T.Object3D();smokePort.name="Reserve smoke port";
+ smokePort.position.set(0,.33,.425);frame.add(smokePort);
  const visor=part(frame,new T.SphereGeometry(1,24,12),lens,0,1.014,-.098);
  visor.scale.set(.15,.086,.103);
  const webbing=new T.MeshStandardMaterial({color:0x43526a,roughness:.96});
