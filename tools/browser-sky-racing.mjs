@@ -104,22 +104,6 @@ try {
   await page.keyboard.press("Escape");assert.ok((await state()).paused);
   await page.click("#pauseOptions");
   await page.click("#prefsBack");
-  for(const [regionName,mode,weather] of [["Fjords","paraglider","clear"],["Storm peaks","air","storm"]]){
-    const region=regions.findIndex(([name])=>name===regionName);
-    assert.ok(region>=0);
-    const fixture=await configFixture({launch:{mode,region},world:{weather},equipment:{pilot:1,wing:1,trim:3}});
-    const practice=await browser.newPage({viewport:{width:900,height:580}});
-    try{
-      practice.on("pageerror",error=>errors.push(String(error?.stack||error)));
-      await practice.goto(fixture.url);
-      await practice.waitForFunction(()=>window.GameHost?.getState?.().stage==="home");
-      await practice.click("#play");
-      await practice.waitForFunction(()=>GameHost.getState().flight.elapsed>.25);
-      const sample=await practice.evaluate(()=>GameHost.getState());
-      assert.equal(sample.terrain.region,regionName);
-      assert.equal(sample.flight.mode,mode==="paraglider"?"glide":"wingsuit");
-    }finally{await practice.close();await fixture.close()}
-  }
   await page.click("#return");assert.ok((await state()).flight.grounded);
   await page.setViewportSize({width:390,height:800});
   await page.click("#play");
@@ -128,6 +112,25 @@ try {
   await page.mouse.move(b.x+12,b.y+10);await page.mouse.down();await flyFor(.7);await page.mouse.up();
   assert.equal((await state()).stage,"free");
   await page.screenshot({path:"artifacts/parasail-smoke.png"});
+  // Run the two temporary practice builds after the main player closes.
+  // Concurrent WebGL scenes can starve input on software-rendered runners.
+  await page.close();
+  for(const [regionName,mode,weather] of [["Fjords","paraglider","clear"],["Storm peaks","air","storm"]]){
+    const region=regions.findIndex(([name])=>name===regionName);
+    assert.ok(region>=0);
+    const fixture=await configFixture({launch:{mode,region},world:{weather},equipment:{pilot:1,wing:1,trim:3},display:{maxPixelRatio:.75}});
+    const practice=await browser.newPage({viewport:{width:800,height:500},deviceScaleFactor:.75,reducedMotion:"reduce"});
+    try{
+      practice.on("pageerror",error=>errors.push(String(error?.stack||error)));
+      await practice.goto(fixture.url,{waitUntil:"domcontentloaded",timeout:90000});
+      await practice.waitForFunction(()=>window.GameHost?.getState?.().stage==="home"&&document.getElementById("boot").hidden,null,{timeout:90000});
+      await practice.getByRole("button",{name:"Play",exact:true}).click({timeout:90000});
+      await practice.waitForFunction(()=>{const s=GameHost.getState();return s.stage==="free"&&s.flight.elapsed>.25},null,{timeout:90000});
+      const sample=await practice.evaluate(()=>GameHost.getState());
+      assert.equal(sample.terrain.region,regionName);
+      assert.equal(sample.flight.mode,mode==="paraglider"?"glide":"wingsuit");
+    }finally{await practice.close();await fixture.close()}
+  }
   assert.deepEqual(errors,[]);
   console.log("Summit, stop, launch, dive, recovery, canopy, camera, restart and mobile controls passed",recovery.flight.airspeed);
 }finally{if(browser)await browser.close();server.kill("SIGTERM")}
