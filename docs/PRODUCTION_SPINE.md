@@ -21,7 +21,7 @@
 | 6 | Return focus to the actual atlas opener and keep keyboard navigation in the active panel. | Implemented |
 | 7 | Persist the existing four player preferences without restoring removed toggles. | Implemented |
 | 8 | Improve wing-tip trails and backpack smoke readability without a second effect system. | Implemented |
-| 9 | Stop stable distant lighting and terrain from paying the same shadow cost as a fast low pass. | Pending |
+| 9 | Stop stable distant lighting and terrain from paying the same shadow cost as a fast low pass. | Implemented (GPU timing not measured) |
 | 10 | Give players a useful run breakdown and reconcile the final remaining boundaries. | Pending |
 
 Use source and deploy receipts to establish what is implemented or live. Leave test source and workflow files unchanged for this production cycle; existing automated deployment gates remain in force. No new tests are requested. Do not relabel unmeasured performance or future terrain/biome ideas as complete.

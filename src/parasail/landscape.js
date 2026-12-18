@@ -178,6 +178,7 @@ export function landscape(scene,airLight){
   scene.add(mesh);return mesh;
  }
  let last="";
+ let shadowEpoch=0;
  function refresh(s){
   clock.value=s.elapsed;forest(s);
   const [a,b,f]=district(s.x,s.z);
@@ -192,7 +193,7 @@ export function landscape(scene,airLight){
   lake.position.set(s.x,0,s.z);
   const token=Math.floor(s.x/64)+":"+Math.floor(s.z/64);
   if(last===token)return;
-  last=token;const alive=new Set(),leaves=[],rows=new Map(),columns=new Map();
+  last=token;shadowEpoch++;const alive=new Set(),leaves=[],rows=new Map(),columns=new Map();
   function register(lines,line,start,cell,n){
    if(!lines.has(line))lines.set(line,new Set());
    const points=lines.get(line);
@@ -248,6 +249,7 @@ export function landscape(scene,airLight){
    m.removeFromParent();m.geometry.dispose();m.children.forEach(c=>c.dispose());tiles.delete(key);
   }
  }
+ refresh.shadowEpoch=()=>shadowEpoch;
  refresh.shadowCasters=intersects=>{
   for(const mesh of tiles.values()){
    const bounds=mesh.userData.terrainBounds;

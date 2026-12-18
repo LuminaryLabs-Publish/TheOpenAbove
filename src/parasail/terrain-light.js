@@ -9,9 +9,11 @@ export function terrainLightPolicy(clearance,quality,storm){
 }
 export function stabilizeTerrainLight(light,ground){
  const direction=new Vector3(),right=new Vector3(),up=new Vector3(),anchor=new Vector3(),clip=new Matrix4();
- let lastExtent=0,token="";
+ let lastExtent=0,lastDraw=-Infinity,token="";
+ light.shadow.autoUpdate=false;
  return (flight,solar,quality,storm,terrain)=>{
-  const policy=terrainLightPolicy(Math.max(0,flight.glide),quality,storm);
+  const clearance=Math.max(0,flight.glide);
+  const policy=terrainLightPolicy(clearance,quality,storm);
   const shadow=light.shadow,cam=shadow.camera;
   if(lastExtent!==policy.extent){
    lastExtent=policy.extent;
@@ -30,11 +32,19 @@ export function stabilizeTerrainLight(light,ground){
   light.target.position.copy(anchor);
   light.position.copy(anchor).addScaledVector(direction,755);
   if(!light.castShadow){token="";return;}
-  const key=[Math.floor(anchor.x/24),Math.floor(anchor.z/24),Math.floor(anchor.y/24),lastExtent,Math.round(solar*110)].join(":");
-  if(key===token)return;
-  token=key;
+  const remote=smooth(clearance,120,1150);
+  const cell=10+remote*26;
+  const key=[Math.floor(anchor.x/cell),Math.floor(anchor.z/cell),Math.floor(anchor.y/cell),
+   lastExtent,Math.round(solar*110),terrain.shadowEpoch?.()??0].join(":");
+  const now=flight.elapsed;
+  const cadence=.039+remote*.105;
+  // Keep the cached shadow camera and texture paired. Rebuild for new
+  // terrain, a jumped viewpoint, or moving nearby casters at a bounded rate.
+  if(key===token&&Number.isFinite(now)&&now>=lastDraw&&now-lastDraw<cadence)return;
+  token=key;lastDraw=now;
   light.updateMatrixWorld();light.target.updateMatrixWorld();shadow.updateMatrices(light);
   clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   terrain.shadowCasters(prepareBoxFrustum(clip.elements));
+  shadow.needsUpdate=true;
  };
 }
