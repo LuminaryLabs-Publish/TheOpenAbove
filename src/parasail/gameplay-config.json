@@ -76,13 +76,13 @@
   "atlas": {
     "previewSamples": 80,
     "samples": [
-      384,
-      336,
+      496,
+      424,
+      352,
       288,
-      240,
-      208
+      232
     ],
-    "maxPixels": 2300000,
+    "maxPixels": 3000000,
     "frameBudgetMs": 6
   },
   "scoring": {

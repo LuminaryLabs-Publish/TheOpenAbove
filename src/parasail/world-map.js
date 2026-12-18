@@ -11,6 +11,7 @@ export function createWorldMap({getPosition,onVisit,signal}){
  const ctx=cnv.getContext("2d"),relief=document.createElement("canvas"),ink=relief.getContext("2d"),scales=[.40,.65,1,1.55,2.35];
  let x=0,z=0,zoom=2,pending=0,selected=null,spanX=0,spanZ=0,drag=null,reliefFrame=0;
  let open=false;
+ const surveys=new Map();
  const listen=(el,event,fn)=>el.addEventListener(event,fn,{signal});
  function updateDetail(item){
   selected=item;
@@ -54,7 +55,13 @@ export function createWorldMap({getPosition,onVisit,signal}){
   // Show an immediate survey, then replace it with fresh terrain samples at this zoom.
   // Screen-budgeted rows keep pan, selection and close responsive on slower machines.
   const sampleX=x,sampleZ=z,viewX=spanX,viewZ=spanZ,viewZoom=zoom;
+  const surveyKey=[sampleX,sampleZ,viewX,viewZ,viewZoom].join(":");
   delete cnv.dataset.relief;
+  const paintRelief=(pixels,quality)=>{
+   relief.width=pixels.width;relief.height=pixels.height;ink.putImageData(pixels,0,0);
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(relief,0,0,w,h);
+   cnv.dataset.relief=quality;cnv.dataset.sampleGrid=pixels.width+"x"+pixels.height;
+  };
   function survey(preview){
    const [cols,rows]=reliefGrid(ratio,viewZoom,preview);
    const stride=cols+2, heights=new Float32Array(stride*(rows+2)),biomes=new Uint8Array(cols*rows);
@@ -84,15 +91,18 @@ export function createWorldMap({getPosition,onVisit,signal}){
      }
     }
     if(paint<rows){reliefFrame=requestAnimationFrame(chunk);return}
-    relief.width=cols;relief.height=rows;ink.putImageData(pixels,0,0);
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(relief,0,0,w,h);
-    cnv.dataset.relief=preview?"preview":"detail";
-    cnv.dataset.sampleGrid=cols+"x"+rows;
+    paintRelief(pixels,preview?"preview":"detail");
     if(preview)reliefFrame=requestAnimationFrame(()=>survey(false));
+    else {
+     surveys.set(surveyKey,pixels);
+     if(surveys.size>4)surveys.delete(surveys.keys().next().value);
+    }
    }
    chunk();
   }
-  survey(true);
+  const cached=surveys.get(surveyKey);
+  if(cached){surveys.delete(surveyKey);surveys.set(surveyKey,cached);paintRelief(cached,"detail")}
+  else survey(true);
   const obstructions=[...byId("atlas").querySelectorAll(".atlasHeader,.atlasToolbar,.atlasCompass")]
    .map(el=>[el.offsetLeft-14,el.offsetTop-14,el.offsetLeft+el.offsetWidth+14,el.offsetTop+el.offsetHeight+14]);
   const position=(el,point)=>{const sx=.5+(point.x-x)/spanX,sz=.5+(point.z-z)/spanZ;
