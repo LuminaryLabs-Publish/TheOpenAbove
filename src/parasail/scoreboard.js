@@ -27,9 +27,12 @@ export function scoreboard(){
   $("bonus").hidden=!e||r.time-e.time>1.6;
  }
  function finish(r){
-  best=records(storage,r);
+  if(r.landed)best=records(storage,r);
   $("outcome").textContent=r.landed?"Landed":"Impact";
   $("walk").hidden=!r.landed;
+  const groups=[["Speed","speed"],["Dives","dives"],["Flybys","flybys"],["Skims","proximity"],["Tricks","tricks"]]
+   .map(([name,key])=>[name,r.points?.[key]??0]).filter(([,points])=>points>0);
+  $("runSummary").textContent=[r.landed?"Run banked":"Land to bank a run",...groups.map(([name,points])=>name+" "+number(points))].join(" · ");
   $("results").replaceChildren();
   const rows=[["Run","Result","Best"],["Score","score",number],["Top speed","maxSpeed",speed],
    ["Multiplier","peak",v=>"×"+v.toFixed(2)],["Longest chain","longest",number],["Tricks","tricks",number],

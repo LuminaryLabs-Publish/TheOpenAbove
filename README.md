@@ -2,7 +2,7 @@
 
 [Fly from the summit](https://luminarylabs-publish.github.io/TheOpenAbove/) · [Production spine](docs/PRODUCTION_SPINE.md)
 
-Select Play to sprint off the summit, dive and settle into a glide. When the prompt appears, move the mouse, drag on the open view or use WASD to take over. Press W to dive or hold Space for a tighter tuck. Release the tuck and pull up with S. Your speed pays for the climb. Freestyle scoring starts when control passes to you. The score and speed cap share an earned multiplier from ×1 to ×3. The game saves personal bests locally at the end of a flight.
+Select Play to sprint off the summit, dive and settle into a glide. When the prompt appears, move the mouse, drag on the open view or use WASD to take over. Press W to dive or hold Space for a tighter tuck. Release the tuck and pull up with S. Your speed pays for the climb. Freestyle scoring starts when control passes to you. The score and speed cap share an earned multiplier from ×1 to ×3. Land to bank the run and save local personal bests. After a crash, results still show how you scored without overwriting your bests.
 
 Hold F with S for an inside loop or W for an outside loop above 46 m/s. Hold Space as well for tucked flips. Q and E roll, A and D curve the path. Release the roll while holding F to hold a knife edge or inverted line. Complete another move within eight seconds to maintain the chain. Speed requires a dive. Repeated tricks give diminishing returns.
 

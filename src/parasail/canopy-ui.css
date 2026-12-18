@@ -201,3 +201,5 @@ button[data-chute]>.chute-icon{margin-inline-end:6px}
 .practiceFields select{max-width:74%;min-height:40px;border:1px solid var(--ui-line);background:var(--ui-panel);color:var(--ui-ink);border-radius:4px;padding:0 8px;font:inherit}
 .practiceFields p{margin:1px 0 8px;font-size:14px;color:#cadece}
 #practice #practiceFly{background:var(--ui-accent);color:#1e211c}
+
+#runSummary{margin:2px auto 5px;max-width:min(90vw,46ch);font-size:12px;line-height:1.45;color:#c5dacb;text-wrap:balance}
