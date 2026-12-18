@@ -169,7 +169,7 @@ export function startParasail(){
   let flight=spawn(),paused=false,disposed=false,frame=0,last=performance.now(),acc=0;
   let yawView=0,viewDistance=4,orbit=0,vertical=0,helmet=false;
   let practiceStart=null;
-  let crashTime=0,stage="home",panel="",previousFocus=null,launchLedge=null,mapFrom="";
+  let crashTime=0,stage="home",panel="",previousFocus=null,launchLedge=null,mapFrom="",mapFocus=null;
   const input=controls(()=>!paused&&stage!=="home"&&stage!=="impact");
   const touchScreen=matchMedia("(pointer:coarse),(max-width:700px)");
   const weatherMode=({auto:0,clear:1,storm:2})[config.world.weather]??0;
@@ -297,13 +297,15 @@ export function startParasail(){
   const atlas=createWorldMap({getPosition:()=>flight,onVisit:visitLedge,signal:listeners.signal});
   function openAtlas(){
     if(panel==="atlas")return closeAtlas();
-    previousFocus=document.activeElement;
+    mapFocus=document.activeElement;
+    if(stage==="home"&&!panel)previousFocus=mapFocus;
     mapFrom=panel;show("atlas");atlas.open();$("atlasPlot").focus({preventScroll:true});
   }
   function closeAtlas(){
-    const next=mapFrom;mapFrom="";
+    const next=mapFrom,focus=mapFocus;mapFrom="";mapFocus=null;
     show(next);
-    if(stage==="impact")$("lossAtlas").focus({preventScroll:true});
+    if(focus?.isConnected&&focus.getClientRects().length&&!focus.closest("[hidden],[inert]"))focus.focus({preventScroll:true});
+    else if(stage==="impact")$("lossAtlas").focus({preventScroll:true});
   }
   function readyAtLedge(){
     return !!(launchLedge&&flight.grounded&&stage==="free"&&Math.abs(flight.speed)<.1&&
@@ -311,7 +313,7 @@ export function startParasail(){
   }
   function visitLedge(ledge){
     // Going to a different start abandons the current run, never banks points.
-    restart(ledgeBody(ledge),ledge);
+    mapFocus=null;mapFrom="";restart(ledgeBody(ledge),ledge);
   }
   function takeoff(ledge=launchLedge){
     practiceStart=null;stage="launch";launchLedge=ledge;run=session();blend=0;
@@ -463,7 +465,13 @@ export function startParasail(){
   $("exit").onclick=()=>restart();
   on(window,"keydown",e=>{
     if(e.repeat)return;
-    if(e.code==="KeyM"){e.preventDefault();openAtlas();return}
+    if(e.key==="Tab"&&panel&&panel!=="atlas"){
+      const items=[...$(panel).querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled)")].filter(el=>el.getClientRects().length);
+      const first=items[0],last=items.at(-1);
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
+    }
+    if(e.code==="KeyM"&&!e.target.closest?.("input,select,textarea,[contenteditable]")){e.preventDefault();openAtlas();return}
     if(panel==="atlas"){if(e.code==="Escape")closeAtlas();return}
     if(stage==="impact"){
       if(e.code==="KeyR")retry();
@@ -546,7 +554,7 @@ export function startParasail(){
   });
   $("cut").onclick=()=>{if(flight.grounded)helmet=!helmet};
   $("settings").onclick=$("launchPause").onclick=()=>show("menu");$("resume").onclick=back;
-  $("return").onclick=restart;
+  $("return").onclick=()=>restart();
   $("motion").checked=prefs.reduced;
   const applyMotion=()=>{prefs.reduced=$("motion").checked;document.body.classList.toggle("reduced",prefs.reduced)};
   $("motion").onchange=()=>{
