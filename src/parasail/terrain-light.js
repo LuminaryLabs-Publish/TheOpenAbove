@@ -40,7 +40,7 @@ export function stabilizeTerrainLight(light,ground){
   const cadence=.039+remote*.105;
   // Keep the cached shadow camera and texture paired. Rebuild for new
   // terrain, a jumped viewpoint, or moving nearby casters at a bounded rate.
-  if(key===token&&Number.isFinite(now)&&now>=lastDraw&&now-lastDraw<cadence)return;
+  if(key===token&&(!Number.isFinite(now)||(now>=lastDraw&&now-lastDraw<cadence)))return;
   token=key;lastDraw=now;
   light.updateMatrixWorld();light.target.updateMatrixWorld();shadow.updateMatrices(light);
   clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
