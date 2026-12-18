@@ -47,8 +47,8 @@
       "speedBegin": 32
     },
     "wake": {
-      "trailSeconds": 0.53,
-      "smokeSeconds": 1.68,
+      "trailSeconds": 0.72,
+      "smokeSeconds": 2.1,
       "trailRate": 34,
       "smokeRate": 24
     }

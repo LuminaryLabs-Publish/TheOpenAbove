@@ -285,7 +285,7 @@ export function startParasail(){
     ribbons.update(flight,()=>true,reduced,camera);
     currents(flight,camera,reduced);
     const view=pauseShot.returnFrame(camera,flight,performance.now(),prefs.reduced);
-    wake(flight,canopy,reduced,view);
+    wake(flight,canopy,reduced,view,renderer.domElement.height);
     renderWorld(view,view!==camera);
     if(stage==="launch"&&flight.elapsed>.36)$("home").hidden=true;
     const label=(id,t)=>{const node=$(id).querySelector(".chute-label")??$(id);if(node.textContent!==t)node.textContent=t};

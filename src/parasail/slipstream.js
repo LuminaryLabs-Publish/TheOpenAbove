@@ -17,11 +17,12 @@ export function slipstream(scene){
  for(const a of [rp,ra,sp,sa])a.setUsage(T.DynamicDrawUsage);
  strips.setAttribute("position",rp);strips.setAttribute("wake",ra);
  smoke.setAttribute("position",sp);smoke.setAttribute("wake",sa);
- const material=(point)=>new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
-  vertexShader:`attribute vec2 wake;varying vec2 v;
-  void main(){v=wake;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;${point?"gl_PointSize=clamp(wake.x*625./max(.35,-m.z),1.,72.);":""}}`,
+ const pointScale={value:625};
+ const material=(point)=>new T.ShaderMaterial({uniforms:{pointScale},transparent:true,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`attribute vec2 wake;uniform float pointScale;varying vec2 v;
+  void main(){v=wake;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;${point?"gl_PointSize=clamp(wake.x*pointScale/max(.35,-m.z),1.,72.);":""}}`,
   fragmentShader:`varying vec2 v;void main(){
-    ${point?"vec2 p=gl_PointCoord-.5;float r=length(p)+.025*sin(p.x*31.+p.y*21.);float a=1.-smoothstep(.08,.48,r);":"float a=1.-smoothstep(.07,1.,abs(v.x));"}
+    ${point?"vec2 p=gl_PointCoord-.5;float r=length(p)+.038*sin(p.x*23.+p.y*17.)+.018*cos(p.y*49.-p.x*16.);float a=1.-smoothstep(.08,.48,r);":"float a=1.-smoothstep(.07,1.,abs(v.x));"}
     gl_FragColor=vec4(${point?".85,.88,.87":".79,.91,.95"},v.y*a);}`});
  const wing=new T.Mesh(strips,material(false)),plume=new T.Points(smoke,material(true));
  wing.frustumCulled=plume.frustumCulled=false;scene.add(wing,plume);
@@ -30,11 +31,12 @@ export function slipstream(scene){
  const born=(sample,t)=>t-sample.at;
  function reset(t){ls=ps=0;trailAt=smokeAt=t-1;}
  function drift(out,origin,wind,age,lift=0){return out.copy(origin).addScaledVector(wind,age).addScaledVector(T.Object3D.DEFAULT_UP,age*lift)}
- return function update(f,rider,reduced,camera){
+ return function update(f,rider,reduced,camera,bufferHeight){
   const t=f.elapsed,suit=suitActive(f)&&!f.grounded&&!f.crash;
   if(t<previous||t-previous>.35||f.serial!==serial)reset(t);
   if(reduced){reset(t);wing.visible=plume.visible=false;return}
   serial=f.serial;
+  pointScale.value=Math.max(1,bufferHeight*.5*camera.projectionMatrix.elements[5]);
   if(t!==previous&&suit){
    const pace=range(f.airspeed,34,config.flight.suit.maxSpeed);
    const burst=f.diveRelease?.strength??0,spread=f.suitOpening??(f.mode==="fall"?.09:.72);
@@ -42,7 +44,7 @@ export function slipstream(scene){
     const l=lines[lh];
     l.at=t;l.wind.set(f.wind.x,f.wind.y,f.wind.z);
     l.width=(.065+pace*.13)*(.37+spread*.63)*(1-.48*burst);
-    l.intensity=Math.min(.68,.10+pace*.26+burst*.39)*(.50+.50*spread);
+    l.intensity=Math.min(.75,.11+pace*.30+burst*.46)*(.52+.48*spread);
     for(let i=0;i<2;i++)rider.wingTipWorld(i,l.tip[i]);
     lh=(lh+1)%count;ls=Math.min(ls+1,count);trailAt=t;
    }
@@ -62,7 +64,7 @@ export function slipstream(scene){
   for(let i=1;i<ls;i++){
    const end=lines[(lh-i+count)%count],start=lines[(lh-i-1+count)%count],a=born(end,t),b=born(start,t);
    if(b>=opts.trailSeconds)break;
-   const fadeA=(1-a/opts.trailSeconds)**2,fadeB=(1-b/opts.trailSeconds)**2;
+   const fadeA=(1-a/opts.trailSeconds)**1.65,fadeB=(1-b/opts.trailSeconds)**1.65;
    for(let k=0;k<2;k++){
     drift(p,end.tip[k],end.wind,a);drift(q,start.tip[k],start.wind,b);
     tangent.copy(p).sub(q);normal.copy(view).sub(p).cross(tangent).normalize();
@@ -80,7 +82,9 @@ export function slipstream(scene){
    if(age>=opts.smokeSeconds)break;
    drift(p,s.p,s.wind,age,.44);
    p.x+=Math.sin(s.at*29)*age*.24;p.z+=Math.cos(s.at*23)*age*.22;
-   sp.setXYZ(n,p.x,p.y,p.z);sa.setXY(n++,.20+age*.8,s.strength*(1-age/opts.smokeSeconds)**1.75);
+   const form=1+Math.sin(s.at*41)*.2;
+   const density=s.strength*Math.min(1,.65+age*4)*(1-age/opts.smokeSeconds)**1.75;
+   sp.setXYZ(n,p.x,p.y,p.z);sa.setXY(n++,(.19+age*.84)*form,density);
   }
   smoke.setDrawRange(0,n);plume.visible=n>0;sp.needsUpdate=sa.needsUpdate=true;
  };
