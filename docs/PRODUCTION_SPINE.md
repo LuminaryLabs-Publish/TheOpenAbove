@@ -46,3 +46,8 @@ Use source and deploy receipts to establish what is implemented or live. Leave t
 
 ### Alpine visual pass 04 (sandbox)
 Added distance-readable rock-toned road texture and pale verge breakup, and separate darker channel water with shallow bands and river riffles. Both use the existing route ribbon meshes, with fixed world-anchored procedural detail and no extra draws. No simulation, collider, UI, or deployment changes.
+
+## NexusEngine 0.0.5 release cleanup (sandbox)
+- Start from main `a9fdd8c3` and preserve the installed 0.0.5 pin `d5ca7f190cd3216e25c0af065a1de5e1dcbbb440`. The current entry is `src/main.js`; retain the full wingsuit/canopy game, all 20 region recipes, controls, and saves.
+- The Build domain includes only active flight sources and licenses, and both release targets select `src/main.js`. Retire the balloon Android XR and PCVR entries and their proof assertions. Keep old source and tests available for history, outside release scope. No adapter, runtime, workflow, or deployment changes.
+- The existing Build domain proved both web plans, first apply, idempotent reapply and restart receipt recovery. The Pages-format Vite build also succeeded; the active flight bundle SHA-256 is unchanged from live. No browser playthrough or headset verification. Do not treat this as an Android APK conversion: native remains unqualified until the existing builder supports the real game.

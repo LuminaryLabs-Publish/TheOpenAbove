@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Cinematic sky racing experience powered by Three.js with preserved NexusEngine compatibility.",
+  "description": "The Open Above wingsuit and canopy flight game, using NexusEngine 0.0.5.",
   "module": "src/main.js",
   "scripts": {
     "precheck": "node tools/write-nexus-build-diagnostics.mjs",
@@ -14,7 +14,7 @@
     "sanitize:check": "node tools/sanitize-repository.mjs",
     "showcase:prove": "node tools/prove-release-showcase.mjs",
     "showcase:inspect": "nexusengine inspect .",
-    "showcase:plan": "nexusengine plan . --profile native-preferred --target web-live --target web-static --target android-xr --target pcvr"
+    "showcase:plan": "nexusengine plan . --profile native-preferred --target web-live --target web-static"
   },
   "dependencies": {
     "nexusengine": "github:LuminaryLabs-Dev/NexusEngine#d5ca7f190cd3216e25c0af065a1de5e1dcbbb440",
@@ -27,11 +27,13 @@
   "nexusengineBuild": {
     "include": [
       "index.html",
-      "src"
+      "src/main.js",
+      "src/parasail",
+      "src/domains/parasailing",
+      "src/visual/cloud-combo",
+      "public/licenses"
     ],
     "entries": {
-      "android-xr": "src/native/balloon-flight-kernel.js",
-      "pcvr": "src/native/balloon-flight-kernel.js",
       "web-live": "src/main.js",
       "web-static": "src/main.js"
     }

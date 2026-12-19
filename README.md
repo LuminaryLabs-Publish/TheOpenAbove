@@ -32,7 +32,7 @@ Air buffeting stays on the pilot. Reduce motion suppresses the brief crash shake
 
 The web game starts in src/parasail/parasail-app.js. traverse.js integrates air-relative motion at 120 Hz. wilderness.js samples the terrain through NexusEngine 0.0.5 prepared heightfields and feeds the same relief into the wind model. landscape.js streams terrain at different resolutions. Twenty regional profiles blend on a repeating geographic gradient. The habitat module supplies the same placement descriptors to the scenery renderer and swept flight contact checks. Contact uses simplified volumes for foliage, stone, buildings, Signal House, pylons and cable spans. Terrain contact returns the player to their feet. Skim the water at a shallow angle or move through the water after splashing down. The flight model is tuned for play.
 
-The older mission, scoring, log, racing and balloon modules are retained for historical tests and are inactive in free flight.
+The older mission, racing and balloon modules are retained in source for historical tests. They are not release entry points. The Build domain manifest selects the current flight game for both web targets and includes only its source and license files. Android XR and PCVR are not declared release targets: the retired balloon diagnostic was never the full game, and the 0.0.5 Rust lowering path does not convert the browser renderer or UI.
 
 ## Build and validate
 
@@ -50,4 +50,4 @@ For additional browser coverage, run `npx vite preview --port 4173` and then `no
 
 ## Deployment
 
-The existing `.github/workflows/deploy-pages.yml` automatically validates and publishes main. Do not introduce another Pages workflow. The separate Validate Main workflow uses the same browser gate.
+The existing `.github/workflows/deploy-pages.yml` builds and publishes main. The separate Validate Main workflow handles verification; its showcase command now checks the two current web targets, not the balloon diagnostic.

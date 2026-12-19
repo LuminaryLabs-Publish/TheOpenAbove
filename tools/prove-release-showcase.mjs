@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -10,14 +10,13 @@ import {
 } from "nexusengine/domains/build";
 import { createMcpDomain } from "nexusengine/domains/mcp";
 
-import { balloonVerticalAcceleration } from "../src/native/balloon-flight-kernel.js";
-import { readFile } from "node:fs/promises";
-import { NEXUS_ENGINE_CHANNEL, NEXUS_ENGINE_REGISTRY_HASH } from "../src/release-identity.js";
+import { NEXUS_ENGINE_CHANNEL, NEXUS_ENGINE_REGISTRY_HASH, OPEN_ABOVE_RELEASE_IDENTITY } from "../src/release-identity.js";
 
 const lockfile = JSON.parse(await readFile(new URL("../package-lock.json", import.meta.url), "utf8"));
 const resolvedEngineSource = lockfile.packages?.["node_modules/nexusengine"]?.resolved ?? "";
 const NEXUS_ENGINE_COMMIT = resolvedEngineSource.match(/#([a-f0-9]{40})$/i)?.[1] ?? null;
-assert.ok(NEXUS_ENGINE_COMMIT, "NexusEngine lockfile must resolve main to an exact commit");
+assert.equal(NEXUS_ENGINE_COMMIT, OPEN_ABOVE_RELEASE_IDENTITY.engineCommit, "NexusEngine lockfile must match the release pin");
+assert.equal(OPEN_ABOVE_RELEASE_IDENTITY.engineVersion, "0.0.5");
 
 const project = path.resolve(".");
 const stateRoot = await mkdtemp(path.join(tmpdir(), "open-above-nexus-state-"));
@@ -29,19 +28,6 @@ let controlEngine = createEngine({ kits: createMcpDomain({ providers: [provider]
 const inspection = await controlEngine.n.mcp.callTool("build_inspect", { project });
 assert.equal(inspection.structuredContent.irValidation.ok, true);
 
-const aggregate = await controlEngine.n.mcp.callTool("build_plan", {
-  project,
-  profile: "native-preferred",
-  targets: ["pcvr", "web-live", "android-xr", "web-static", "web-live"]
-});
-const aggregatePlan = aggregate.structuredContent;
-assert.deepEqual(aggregatePlan.request.targets, ["android-xr", "pcvr", "web-live", "web-static"]);
-for (const id of ["android-xr", "pcvr"]) {
-  const target = aggregatePlan.targets.find((entry) => entry.id === id);
-  assert.equal(target.analysis.entry, "src/native/balloon-flight-kernel.js");
-  assert.equal(target.executionSelection.mode, "native");
-}
-
 const planned = await controlEngine.n.mcp.callTool("build_plan", {
   project,
   profile: "native-preferred",
@@ -49,6 +35,8 @@ const planned = await controlEngine.n.mcp.callTool("build_plan", {
 });
 const plan = planned.structuredContent;
 assert.equal(plan.registryHash, NEXUS_ENGINE_REGISTRY_HASH);
+assert.deepEqual(plan.request.targets, ["web-live", "web-static"]);
+for (const target of plan.targets) assert.equal(target.analysis.entry, "src/main.js");
 
 const authorize = async ({ tool, arguments: args }) => (
   tool.name === "build_apply"
@@ -81,28 +69,16 @@ const restored = await restartedBuild.getReceipt(plan.id);
 assert.equal(restored.planId, plan.id);
 assert.equal(restored.sequence, first.structuredContent.sequence);
 
-const disconnectedRuntimeResult = balloonVerticalAcceleration(0.5, 0.1, 0.2, 0.4, 0);
-assert.equal(Number.isFinite(disconnectedRuntimeResult), true);
-
 console.log(JSON.stringify({
   status: "passed",
   engineChannel: NEXUS_ENGINE_CHANNEL,
   engineCommit: NEXUS_ENGINE_COMMIT,
   registryHash: NEXUS_ENGINE_REGISTRY_HASH,
-  aggregatePlanId: aggregatePlan.id,
   webPlanId: plan.id,
   firstSequence: first.structuredContent.sequence,
   repeatedNoOp: repeated.structuredContent.noOp,
   restartReceiptRestored: true,
-  runtimeAfterMcpDisconnect: true,
   stateRoot,
   outputRoot,
-  nativeTargets: aggregatePlan.targets
-    .filter((target) => ["android-xr", "pcvr"].includes(target.id))
-    .map((target) => ({
-      id: target.id,
-      status: target.status,
-      executionMode: target.executionSelection.mode,
-      proof: target.status === "ready" ? "ready-for-package-job" : "environment-gated"
-    }))
+  webTargets: plan.targets.map(({ id, status, analysis }) => ({ id, status, entry: analysis.entry }))
 }, null, 2));
